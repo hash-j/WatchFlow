@@ -6,20 +6,13 @@ const source = (path: string) =>
   readFileSync(resolve(process.cwd(), path), "utf8");
 
 describe("Part 18 operations Unit 1 contracts", () => {
-  it("configures the two exact Vercel cron paths independently every minute", () => {
-    const config = JSON.parse(source("vercel.json")) as {
-      crons: Array<{ path: string; schedule: string }>;
-    };
-    expect(config.crons).toEqual([
-      {
-        path: "/api/internal/notifications/scheduled-reminders",
-        schedule: "* * * * *",
-      },
-      {
-        path: "/api/internal/calendar/sync",
-        schedule: "* * * * *",
-      },
-    ]);
+  it("declares no Vercel cron, leaving QStash as the only automatic trigger", () => {
+    const config = JSON.parse(source("vercel.json")) as Record<string, unknown>;
+
+    expect(config).toEqual({
+      $schema: "https://openapi.vercel.sh/vercel.json",
+    });
+    expect(config).not.toHaveProperty("crons");
   });
 
   it("keeps GET and POST on one authenticated, target-pinned route path", () => {

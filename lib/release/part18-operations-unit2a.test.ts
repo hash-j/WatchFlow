@@ -20,22 +20,21 @@ const workflows = {
 };
 
 describe("Part 18 operations Unit 2A contracts", () => {
-  it("preserves the intended Vercel cron contract and supplies a cron-free dev config", () => {
-    const productionConfig = JSON.parse(source("vercel.json")) as {
-      crons: Array<{ path: string; schedule: string }>;
-    };
+  it("keeps both the production and development configs cron-free for QStash-only scheduling", () => {
+    const productionConfig = JSON.parse(source("vercel.json")) as Record<
+      string,
+      unknown
+    >;
     const developmentConfig = JSON.parse(
       source("vercel.watchflow-dev.json"),
     ) as Record<string, unknown>;
 
-    expect(productionConfig.crons).toEqual([
-      { path: reminderPath, schedule: "* * * * *" },
-      { path: calendarPath, schedule: "* * * * *" },
-    ]);
-    expect(developmentConfig).toEqual({
-      $schema: "https://openapi.vercel.sh/vercel.json",
-    });
-    expect(developmentConfig).not.toHaveProperty("crons");
+    for (const config of [productionConfig, developmentConfig]) {
+      expect(config).toEqual({
+        $schema: "https://openapi.vercel.sh/vercel.json",
+      });
+      expect(config).not.toHaveProperty("crons");
+    }
   });
 
   it("uses only the fixed non-Production origin and independent exact routes", () => {
