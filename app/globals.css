@@ -167,68 +167,20 @@
 }
 
 @layer components {
-  /* The app's one panel surface. Deliberately minimal: a flat, quiet card
-     with a hairline border and a soft shadow. No blur, no sheen, no glow.
-     Every panel in the app goes through this, so the whole look is tuned,
-     or replaced, from here. */
-  .glass,
-  .glass-solid {
-    position: relative;
-    background-color: hsl(var(--surface));
-    border: 1px solid hsl(var(--glass-border));
-    box-shadow: var(--glass-shadow);
-  }
-
-  /* For a panel that sits on top of another one. */
-  .glass-strong {
-    background-color: hsl(var(--surface-elevated));
-  }
-
-  /* Kept as a no-op so the class stays valid everywhere it is applied. The
-     decorative top highlight it used to draw was too much. */
-  .glass-hairline::before {
-    content: none;
-  }
-
-  /* Restrained hover, for panels that are links or buttons. */
-  .glass-lift {
-    transition:
-      border-color 0.15s ease-out,
-      background-color 0.15s ease-out;
-  }
-
-  .glass-lift:hover {
-    background-color: hsl(var(--surface-elevated));
-  }
-
-  /* Still needed wherever a panel genuinely sits over artwork, so that text
-     keeps its contrast. */
-  .glass-scrim::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    background-color: hsl(var(--glass-scrim));
-    pointer-events: none;
-    z-index: 0;
-  }
-
-  /* No ambient wash. The class stays so layouts need no edit. */
-  .app-ambient {
-    position: relative;
-  }
-
-  /* ---- Depth material ----------------------------------------------------
+  /* ---- The app's one panel material --------------------------------------
      Built for a dark UI. A drop shadow on a near-black background is
-     invisible, so elevation is expressed the way dark interfaces actually
-     do it: a raised surface is LIGHTER than what it sits on, with a hairline
+     invisible, so elevation is expressed the way dark interfaces actually do
+     it: a raised surface is LIGHTER than what it sits on, with a hairline
      along its top edge standing in for light from above.
 
-     The same classes work on light, where the tokens shift the work back to
-     a real shadow. */
-  .depth-canvas {
-    background-color: hsl(var(--depth-canvas));
-  }
+     The same classes serve the light theme, where the tokens shift the work
+     back to a real shadow.
 
+     `.glass` and `.glass-solid` are the names already applied across the
+     app; `.depth` is the same material under its own name. They are kept in
+     step here rather than swept through every file. */
+  .glass,
+  .glass-solid,
   .depth {
     position: relative;
     background-color: hsl(var(--depth-1));
@@ -237,6 +189,8 @@
   }
 
   /* The lit top edge. This is what sells elevation on dark. */
+  .glass::before,
+  .glass-solid::before,
   .depth::before {
     content: "";
     position: absolute;
@@ -247,7 +201,15 @@
     pointer-events: none;
   }
 
+  /* The surface a nested set of panels sits on, so they read as raised
+     against it. Needed for the bento; ordinary pages sit on --background,
+     which is already darker than a panel. */
+  .depth-canvas {
+    background-color: hsl(var(--depth-canvas));
+  }
+
   /* One step further out of the page. */
+  .glass-strong,
   .depth-raised {
     background-color: hsl(var(--depth-2));
   }
@@ -259,6 +221,7 @@
   }
 
   /* Interactive panels rise toward the light rather than casting a shadow. */
+  .glass-lift,
   .depth-press {
     transition:
       background-color 0.18s ease-out,
@@ -266,6 +229,8 @@
       box-shadow 0.18s ease-out;
   }
 
+  .glass-lift:hover,
+  .glass-lift:focus-within,
   .depth-press:hover,
   .depth-press:focus-within {
     background-color: hsl(var(--depth-2));
@@ -273,15 +238,34 @@
     box-shadow: var(--depth-shadow-hover);
   }
 
-  /* Reserved for the one tile that is the point of the screen. */
+  /* Reserved for the one tile that is the point of a screen. */
   .depth-accent {
     border-color: hsl(var(--depth-accent));
   }
 
   @media (prefers-reduced-motion: reduce) {
+    .glass-lift,
     .depth-press {
       transition: none;
     }
+  }
+
+  /* Needed wherever a panel genuinely sits over artwork, so text keeps its
+     contrast. */
+  .glass-scrim::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background-color: hsl(var(--glass-scrim));
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* `.glass-hairline` and `.app-ambient` are deliberately left undefined.
+     Both are still present in markup across the app and are inert; the top
+     edge is now drawn by the material itself. */
+  .app-ambient {
+    position: relative;
   }
 }
 
