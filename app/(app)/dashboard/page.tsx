@@ -29,7 +29,7 @@ import { DEFAULT_USER_PREFERENCES } from "@/lib/settings/types";
  */
 function BentoCanvas({ children }: { children: React.ReactNode }) {
   return (
-    <div className="neu-base rounded-3xl p-4 sm:p-6">
+    <div className="depth-canvas rounded-3xl p-4 sm:p-6">
       <div className="grid grid-cols-2 gap-4 sm:gap-5 lg:grid-cols-6">
         {children}
       </div>
@@ -41,15 +41,15 @@ function DashboardLoading() {
   return (
     <div className="space-y-8" aria-busy="true">
       <span className="sr-only">Loading your dashboard</span>
-      <div className="neu-base rounded-3xl p-4 sm:p-6">
+      <div className="depth-canvas rounded-3xl p-4 sm:p-6">
         <div className="grid grid-cols-2 gap-4 sm:gap-5 lg:grid-cols-6">
-          <div className="neu col-span-2 h-64 animate-pulse rounded-2xl lg:col-span-4 lg:row-span-2" />
-          <div className="neu col-span-1 h-28 animate-pulse rounded-2xl lg:col-span-2" />
-          <div className="neu col-span-1 h-28 animate-pulse rounded-2xl lg:col-span-2" />
+          <div className="depth col-span-2 h-64 animate-pulse rounded-2xl lg:col-span-4 lg:row-span-2" />
+          <div className="depth col-span-1 h-28 animate-pulse rounded-2xl lg:col-span-2" />
+          <div className="depth col-span-1 h-28 animate-pulse rounded-2xl lg:col-span-2" />
           {Array.from({ length: 3 }).map((_, index) => (
             <div
               key={index}
-              className="neu col-span-2 h-20 animate-pulse rounded-xl sm:col-span-1 lg:col-span-2"
+              className="depth col-span-2 h-20 animate-pulse rounded-xl sm:col-span-1 lg:col-span-2"
             />
           ))}
         </div>
@@ -73,7 +73,7 @@ function StatTile({
   className?: string;
 }) {
   return (
-    <GlassPanel material="neu" interactive className={className}>
+    <GlassPanel material="depth" interactive className={className}>
       <Link
         href={href}
         className="block rounded-lg p-5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
@@ -104,7 +104,7 @@ function QuickAction({
   className?: string;
 }) {
   return (
-    <GlassPanel material="neu" variant="tile" interactive className={className}>
+    <GlassPanel material="depth" variant="tile" interactive className={className}>
       <Link
         href={href}
         className="flex min-h-[4.5rem] items-center gap-4 rounded-xl p-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
@@ -138,7 +138,7 @@ function UpNext({
   if (!item) {
     return (
       <GlassPanel
-        material="neu"
+        material="depth"
         as="section"
         aria-labelledby="dashboard-up-next-heading"
         className={className}
@@ -174,7 +174,7 @@ function UpNext({
 
   return (
     <GlassPanel
-      material="neu"
+      material="depth"
       as="section"
       aria-labelledby="dashboard-up-next-heading"
       className={className}
@@ -186,7 +186,7 @@ function UpNext({
         >
           {/* The poster is pressed into the surface rather than raised, so it
               reads as sitting in the panel instead of floating on it. */}
-          <div className="neu-inset overflow-hidden rounded-xl p-2">
+          <div className="depth-well overflow-hidden rounded-xl p-2">
             <div className="overflow-hidden rounded-lg">
               <MoviePoster
                 path={movie.posterPath}
@@ -312,7 +312,7 @@ async function DashboardContent() {
         <BentoCanvas>
           <UpNext
             item={data.nextMovie[0]}
-            className="col-span-2 lg:col-span-4 lg:row-span-2"
+            className="depth-accent col-span-2 lg:col-span-4 lg:row-span-2"
           />
           <StatTile
             label="In your library"

@@ -47,15 +47,19 @@
     --glass-border: 220 13% 45% / 0.14;
     --glass-scrim: 0 0% 100% / 0.6;
 
-    /* Neumorphic surface. The base is deliberately a mid tone, not white:
-       a soft-extruded panel needs room for both a highlight and a shadow. */
-    --neu-base: 220 16% 91%;
-    --neu-raised: 220 16% 92.5%;
-    --neu-shadow-dark: 220 15% 78%;
-    --neu-shadow-light: 0 0% 100%;
-    --neu-edge: 220 13% 45% / 0.1;
-    --neu-distance: 6px;
-    --neu-blur: 14px;
+    /* Depth material. Elevation is expressed as lightness first and shadow
+       second, so the same system works on both themes. On light, a shadow
+       carries most of the lift. */
+    --depth-canvas: 220 16% 95%;
+    --depth-1: 0 0% 100%;
+    --depth-2: 0 0% 100%;
+    --depth-well: 220 14% 94%;
+    --depth-edge: 220 13% 45% / 0.14;
+    --depth-edge-hover: 220 13% 45% / 0.3;
+    --depth-hairline: 0 0% 100% / 0;
+    --depth-shadow: 0 1px 2px hsl(220 39% 11% / 0.05), 0 10px 28px -18px hsl(220 39% 11% / 0.22);
+    --depth-shadow-hover: 0 1px 2px hsl(220 39% 11% / 0.06), 0 16px 36px -20px hsl(220 39% 11% / 0.3);
+    --depth-accent: 47 92% 38% / 0.5;
   }
   .dark {
     --background: 0 0% 7.058824%;
@@ -99,13 +103,18 @@
     --glass-border: 0 0% 100% / 0.08;
     --glass-scrim: 0 0% 4% / 0.62;
 
-    --neu-base: 0 0% 12.5%;
-    --neu-raised: 0 0% 14%;
-    --neu-shadow-dark: 0 0% 6%;
-    --neu-shadow-light: 0 0% 19%;
-    --neu-edge: 0 0% 100% / 0.06;
-    --neu-distance: 6px;
-    --neu-blur: 16px;
+    /* On dark, black-on-near-black shadows do nothing. Elevation is carried
+       by lightness and a lit top edge instead. */
+    --depth-canvas: 0 0% 5.5%;
+    --depth-1: 0 0% 10.5%;
+    --depth-2: 0 0% 14.5%;
+    --depth-well: 0 0% 7.5%;
+    --depth-edge: 0 0% 100% / 0.07;
+    --depth-edge-hover: 0 0% 100% / 0.16;
+    --depth-hairline: 0 0% 100% / 0.1;
+    --depth-shadow: 0 1px 2px hsl(0 0% 0% / 0.5);
+    --depth-shadow-hover: 0 1px 2px hsl(0 0% 0% / 0.6);
+    --depth-accent: 47 92% 53% / 0.45;
   }
 }
 
@@ -208,55 +217,69 @@
     position: relative;
   }
 
-  /* ---- Neumorphic surface -------------------------------------------------
-     A soft-extruded panel: same colour as its parent, lit from the top-left.
-     It only reads correctly on `.neu-base`, which supplies that parent tone.
-     A hairline edge is kept under the shadows, because the soft-shadow
-     silhouette alone is not a reliable boundary at low contrast or for
-     anyone who cannot resolve it. */
-  .neu-base {
-    background-color: hsl(var(--neu-base));
+  /* ---- Depth material ----------------------------------------------------
+     Built for a dark UI. A drop shadow on a near-black background is
+     invisible, so elevation is expressed the way dark interfaces actually
+     do it: a raised surface is LIGHTER than what it sits on, with a hairline
+     along its top edge standing in for light from above.
+
+     The same classes work on light, where the tokens shift the work back to
+     a real shadow. */
+  .depth-canvas {
+    background-color: hsl(var(--depth-canvas));
   }
 
-  .neu {
+  .depth {
     position: relative;
-    background-color: hsl(var(--neu-raised));
-    border: 1px solid hsl(var(--neu-edge));
-    box-shadow:
-      var(--neu-distance) var(--neu-distance) var(--neu-blur)
-        hsl(var(--neu-shadow-dark)),
-      calc(var(--neu-distance) * -1) calc(var(--neu-distance) * -1)
-        var(--neu-blur) hsl(var(--neu-shadow-light));
+    background-color: hsl(var(--depth-1));
+    border: 1px solid hsl(var(--depth-edge));
+    box-shadow: var(--depth-shadow);
   }
 
-  /* Pressed into the surface rather than raised out of it. For wells that
-     hold content, not for anything clickable. */
-  .neu-inset {
-    background-color: hsl(var(--neu-base));
-    box-shadow:
-      inset var(--neu-distance) var(--neu-distance) var(--neu-blur)
-        hsl(var(--neu-shadow-dark)),
-      inset calc(var(--neu-distance) * -1) calc(var(--neu-distance) * -1)
-        var(--neu-blur) hsl(var(--neu-shadow-light));
+  /* The lit top edge. This is what sells elevation on dark. */
+  .depth::before {
+    content: "";
+    position: absolute;
+    inset-inline: 0;
+    top: 0;
+    height: 1px;
+    background-color: hsl(var(--depth-hairline));
+    pointer-events: none;
   }
 
-  /* Interactive panels press in on hover, which is the one piece of motion
-     the material genuinely implies. */
-  .neu-press {
-    transition: box-shadow 0.18s ease-out, background-color 0.18s ease-out;
+  /* One step further out of the page. */
+  .depth-raised {
+    background-color: hsl(var(--depth-2));
   }
 
-  .neu-press:hover,
-  .neu-press:focus-within {
-    box-shadow:
-      inset var(--neu-distance) var(--neu-distance) var(--neu-blur)
-        hsl(var(--neu-shadow-dark)),
-      inset calc(var(--neu-distance) * -1) calc(var(--neu-distance) * -1)
-        var(--neu-blur) hsl(var(--neu-shadow-light));
+  /* Pressed into the page: for wells that hold content, such as artwork. */
+  .depth-well {
+    background-color: hsl(var(--depth-well));
+    border: 1px solid hsl(var(--depth-edge));
+  }
+
+  /* Interactive panels rise toward the light rather than casting a shadow. */
+  .depth-press {
+    transition:
+      background-color 0.18s ease-out,
+      border-color 0.18s ease-out,
+      box-shadow 0.18s ease-out;
+  }
+
+  .depth-press:hover,
+  .depth-press:focus-within {
+    background-color: hsl(var(--depth-2));
+    border-color: hsl(var(--depth-edge-hover));
+    box-shadow: var(--depth-shadow-hover);
+  }
+
+  /* Reserved for the one tile that is the point of the screen. */
+  .depth-accent {
+    border-color: hsl(var(--depth-accent));
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .neu-press {
+    .depth-press {
       transition: none;
     }
   }

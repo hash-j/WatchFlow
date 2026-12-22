@@ -53,9 +53,9 @@ export default function Home() {
       <section className="mx-auto max-w-6xl px-4 py-12 sm:px-6 sm:py-16">
         {/* Neumorphic tiles extrude from a parent of the same tone, so the
             bento needs this mid-tone canvas underneath. */}
-        <div className="neu-base rounded-3xl p-4 sm:p-6">
+        <div className="depth-canvas rounded-3xl p-4 sm:p-6">
           <div className="grid grid-cols-2 gap-4 sm:gap-5 lg:grid-cols-6">
-            <div className="neu col-span-2 rounded-2xl p-6 sm:p-10 lg:col-span-4 lg:row-span-2">
+            <div className="depth depth-accent col-span-2 rounded-2xl p-6 sm:p-10 lg:col-span-4 lg:row-span-2">
               <p className="text-sm font-semibold uppercase tracking-[0.2em] text-muted-foreground">
                 Your movies, in flow
               </p>
@@ -77,9 +77,9 @@ export default function Home() {
             {[first, second].map(({ title, description, icon: Icon }) => (
               <div
                 key={title}
-                className="neu col-span-1 rounded-2xl p-5 lg:col-span-2"
+                className="depth depth-press col-span-1 rounded-2xl p-5 lg:col-span-2"
               >
-                <span className="neu-inset grid size-10 place-items-center rounded-xl text-primary">
+                <span className="depth-well grid size-10 place-items-center rounded-xl text-primary">
                   <Icon className="size-4" aria-hidden="true" />
                 </span>
                 <h2 className="mt-4 font-semibold">{title}</h2>
@@ -89,8 +89,8 @@ export default function Home() {
               </div>
             ))}
 
-            <div className="neu col-span-2 flex flex-col gap-4 rounded-2xl p-5 sm:flex-row sm:items-center sm:gap-6 lg:col-span-6">
-              <span className="neu-inset grid size-10 shrink-0 place-items-center rounded-xl text-primary">
+            <div className="depth depth-press col-span-2 flex flex-col gap-4 rounded-2xl p-5 sm:flex-row sm:items-center sm:gap-6 lg:col-span-6">
+              <span className="depth-well grid size-10 shrink-0 place-items-center rounded-xl text-primary">
                 <third.icon className="size-4" aria-hidden="true" />
               </span>
               <div className="min-w-0">

@@ -10,15 +10,15 @@ import { cn } from "@/lib/utils";
  * so the look is tuned, or replaced, from one place:
  *
  * - `flat` (default) — a quiet card: hairline border, soft shadow.
- * - `neu` — a soft-extruded neumorphic panel. It only reads correctly inside
- *   a `.neu-base` container, which supplies the mid-tone parent colour it
- *   extrudes from. On a near-black background it will look flat.
+ * - `depth` — built for a dark UI. Elevation is lightness, not shadow: a
+ *   raised panel is lighter than what it sits on, with a lit top edge. Use it
+ *   inside a `.depth-canvas` container, which supplies that base tone.
  */
 const glassPanelVariants = cva("min-w-0 text-card-foreground", {
   variants: {
     material: {
       flat: "glass",
-      neu: "neu",
+      depth: "depth",
     },
     variant: {
       /** Default surface: sits directly on the page background. */
@@ -41,11 +41,12 @@ const glassPanelVariants = cva("min-w-0 text-card-foreground", {
     },
   },
   compoundVariants: [
-    // Elevation only means something for the flat material.
+    // Each material expresses elevation its own way.
     { material: "flat", variant: "raised", class: "glass-strong" },
+    { material: "depth", variant: "raised", class: "depth-raised" },
     // Each material has its own idea of what hover should do.
     { material: "flat", interactive: true, class: "glass-lift" },
-    { material: "neu", interactive: true, class: "neu-press" },
+    { material: "depth", interactive: true, class: "depth-press" },
   ],
   defaultVariants: {
     material: "flat",
