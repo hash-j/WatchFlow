@@ -6,27 +6,32 @@ import { cn } from "@/lib/utils";
 /**
  * The single panel surface used across the app.
  *
- * The look is defined by the `--glass-*` tokens in `app/globals.css` and
- * applied through the `.glass` classes, so the whole app can be retuned, or
- * replaced, from one place rather than per component.
+ * Two materials are available, both defined by tokens in `app/globals.css`
+ * so the look is tuned, or replaced, from one place:
  *
- * It is deliberately minimal: a flat, quiet card with a hairline border and a
- * soft shadow.
+ * - `flat` (default) — a quiet card: hairline border, soft shadow.
+ * - `neu` — a soft-extruded neumorphic panel. It only reads correctly inside
+ *   a `.neu-base` container, which supplies the mid-tone parent colour it
+ *   extrudes from. On a near-black background it will look flat.
  */
-const glassPanelVariants = cva("glass min-w-0 text-card-foreground", {
+const glassPanelVariants = cva("min-w-0 text-card-foreground", {
   variants: {
+    material: {
+      flat: "glass",
+      neu: "neu",
+    },
     variant: {
       /** Default surface: sits directly on the page background. */
       panel: "rounded-2xl",
       /** Slightly lifted, for a panel sitting on top of another. */
-      raised: "glass-strong rounded-2xl",
+      raised: "rounded-2xl",
       /** Chrome that spans the viewport, e.g. a sticky header. */
-      overlay: "glass-strong rounded-none border-x-0 border-t-0",
+      overlay: "rounded-none border-x-0 border-t-0",
       /** Compact tile, e.g. a quick action. */
       tile: "rounded-xl",
     },
     interactive: {
-      true: "glass-lift focus-within:border-ring",
+      true: "focus-within:border-ring",
       false: "",
     },
     /** Adds a scrim, required when the panel sits over artwork. */
@@ -35,7 +40,15 @@ const glassPanelVariants = cva("glass min-w-0 text-card-foreground", {
       false: "",
     },
   },
+  compoundVariants: [
+    // Elevation only means something for the flat material.
+    { material: "flat", variant: "raised", class: "glass-strong" },
+    // Each material has its own idea of what hover should do.
+    { material: "flat", interactive: true, class: "glass-lift" },
+    { material: "neu", interactive: true, class: "neu-press" },
+  ],
   defaultVariants: {
+    material: "flat",
     variant: "panel",
     interactive: false,
     overArtwork: false,
@@ -52,6 +65,7 @@ const GlassPanel = React.forwardRef<HTMLDivElement, GlassPanelProps>(
     {
       as: Component = "div",
       className,
+      material,
       variant,
       interactive,
       overArtwork,
@@ -63,7 +77,7 @@ const GlassPanel = React.forwardRef<HTMLDivElement, GlassPanelProps>(
     <Component
       ref={ref}
       className={cn(
-        glassPanelVariants({ variant, interactive, overArtwork }),
+        glassPanelVariants({ material, variant, interactive, overArtwork }),
         className,
       )}
       {...props}

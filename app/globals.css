@@ -46,6 +46,16 @@
     --glass-shadow: 0 1px 2px hsl(220 39% 11% / 0.04), 0 8px 24px -16px hsl(220 39% 11% / 0.1);
     --glass-border: 220 13% 45% / 0.14;
     --glass-scrim: 0 0% 100% / 0.6;
+
+    /* Neumorphic surface. The base is deliberately a mid tone, not white:
+       a soft-extruded panel needs room for both a highlight and a shadow. */
+    --neu-base: 220 16% 91%;
+    --neu-raised: 220 16% 92.5%;
+    --neu-shadow-dark: 220 15% 78%;
+    --neu-shadow-light: 0 0% 100%;
+    --neu-edge: 220 13% 45% / 0.1;
+    --neu-distance: 6px;
+    --neu-blur: 14px;
   }
   .dark {
     --background: 0 0% 7.058824%;
@@ -88,6 +98,14 @@
     --glass-shadow: 0 1px 2px hsl(0 0% 0% / 0.4), 0 8px 24px -16px hsl(0 0% 0% / 0.5);
     --glass-border: 0 0% 100% / 0.08;
     --glass-scrim: 0 0% 4% / 0.62;
+
+    --neu-base: 0 0% 12.5%;
+    --neu-raised: 0 0% 14%;
+    --neu-shadow-dark: 0 0% 6%;
+    --neu-shadow-light: 0 0% 19%;
+    --neu-edge: 0 0% 100% / 0.06;
+    --neu-distance: 6px;
+    --neu-blur: 16px;
   }
 }
 
@@ -188,6 +206,59 @@
   /* No ambient wash. The class stays so layouts need no edit. */
   .app-ambient {
     position: relative;
+  }
+
+  /* ---- Neumorphic surface -------------------------------------------------
+     A soft-extruded panel: same colour as its parent, lit from the top-left.
+     It only reads correctly on `.neu-base`, which supplies that parent tone.
+     A hairline edge is kept under the shadows, because the soft-shadow
+     silhouette alone is not a reliable boundary at low contrast or for
+     anyone who cannot resolve it. */
+  .neu-base {
+    background-color: hsl(var(--neu-base));
+  }
+
+  .neu {
+    position: relative;
+    background-color: hsl(var(--neu-raised));
+    border: 1px solid hsl(var(--neu-edge));
+    box-shadow:
+      var(--neu-distance) var(--neu-distance) var(--neu-blur)
+        hsl(var(--neu-shadow-dark)),
+      calc(var(--neu-distance) * -1) calc(var(--neu-distance) * -1)
+        var(--neu-blur) hsl(var(--neu-shadow-light));
+  }
+
+  /* Pressed into the surface rather than raised out of it. For wells that
+     hold content, not for anything clickable. */
+  .neu-inset {
+    background-color: hsl(var(--neu-base));
+    box-shadow:
+      inset var(--neu-distance) var(--neu-distance) var(--neu-blur)
+        hsl(var(--neu-shadow-dark)),
+      inset calc(var(--neu-distance) * -1) calc(var(--neu-distance) * -1)
+        var(--neu-blur) hsl(var(--neu-shadow-light));
+  }
+
+  /* Interactive panels press in on hover, which is the one piece of motion
+     the material genuinely implies. */
+  .neu-press {
+    transition: box-shadow 0.18s ease-out, background-color 0.18s ease-out;
+  }
+
+  .neu-press:hover,
+  .neu-press:focus-within {
+    box-shadow:
+      inset var(--neu-distance) var(--neu-distance) var(--neu-blur)
+        hsl(var(--neu-shadow-dark)),
+      inset calc(var(--neu-distance) * -1) calc(var(--neu-distance) * -1)
+        var(--neu-blur) hsl(var(--neu-shadow-light));
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .neu-press {
+      transition: none;
+    }
   }
 }
 

@@ -22,22 +22,37 @@ import { getAuthContext } from "@/lib/supabase/auth";
 import { formatUserDateTime } from "@/lib/settings/formatting";
 import { DEFAULT_USER_PREFERENCES } from "@/lib/settings/types";
 
+/**
+ * The bento canvas. Neumorphic panels extrude from a parent of the same
+ * tone, so the tiles need this mid-tone surface underneath to read as raised
+ * rather than as flat rectangles.
+ */
+function BentoCanvas({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="neu-base rounded-3xl p-4 sm:p-6">
+      <div className="grid grid-cols-2 gap-4 sm:gap-5 lg:grid-cols-6">
+        {children}
+      </div>
+    </div>
+  );
+}
+
 function DashboardLoading() {
   return (
     <div className="space-y-8" aria-busy="true">
       <span className="sr-only">Loading your dashboard</span>
-      <div className="glass glass-hairline h-28 animate-pulse rounded-2xl" />
-      <div className="grid gap-5 lg:grid-cols-3">
-        <div className="glass glass-hairline h-64 animate-pulse rounded-2xl lg:col-span-2" />
-        <div className="grid gap-5">
-          <div className="glass glass-hairline h-28 animate-pulse rounded-2xl" />
-          <div className="glass glass-hairline h-28 animate-pulse rounded-2xl" />
+      <div className="neu-base rounded-3xl p-4 sm:p-6">
+        <div className="grid grid-cols-2 gap-4 sm:gap-5 lg:grid-cols-6">
+          <div className="neu col-span-2 h-64 animate-pulse rounded-2xl lg:col-span-4 lg:row-span-2" />
+          <div className="neu col-span-1 h-28 animate-pulse rounded-2xl lg:col-span-2" />
+          <div className="neu col-span-1 h-28 animate-pulse rounded-2xl lg:col-span-2" />
+          {Array.from({ length: 3 }).map((_, index) => (
+            <div
+              key={index}
+              className="neu col-span-2 h-20 animate-pulse rounded-xl sm:col-span-1 lg:col-span-2"
+            />
+          ))}
         </div>
-      </div>
-      <div className="grid gap-4 sm:grid-cols-3">
-        {Array.from({ length: 3 }).map((_, index) => (
-          <div key={index} className="glass h-20 animate-pulse rounded-xl" />
-        ))}
       </div>
     </div>
   );
@@ -49,17 +64,19 @@ function StatTile({
   value,
   hint,
   href,
+  className,
 }: {
   label: string;
   value: number;
   hint: string;
   href: string;
+  className?: string;
 }) {
   return (
-    <GlassPanel variant="raised" interactive className="p-5">
+    <GlassPanel material="neu" interactive className={className}>
       <Link
         href={href}
-        className="block rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+        className="block rounded-lg p-5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
       >
         <p className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
           {label}
@@ -78,14 +95,16 @@ function QuickAction({
   icon: Icon,
   title,
   description,
+  className,
 }: {
   href: string;
   icon: typeof Search;
   title: string;
   description: string;
+  className?: string;
 }) {
   return (
-    <GlassPanel variant="tile" interactive>
+    <GlassPanel material="neu" variant="tile" interactive className={className}>
       <Link
         href={href}
         className="flex min-h-[4.5rem] items-center gap-4 rounded-xl p-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
@@ -108,35 +127,43 @@ function QuickAction({
   );
 }
 
-/** The feature slot: the one movie the app thinks you should watch next. */
-function UpNext({ item }: { item: LibraryMovie | undefined }) {
+/** The feature tile: the one movie the app thinks you should watch next. */
+function UpNext({
+  item,
+  className,
+}: {
+  item: LibraryMovie | undefined;
+  className?: string;
+}) {
   if (!item) {
     return (
       <GlassPanel
-        variant="raised"
+        material="neu"
         as="section"
         aria-labelledby="dashboard-up-next-heading"
-        className="flex h-full flex-col justify-center p-6 sm:p-8"
+        className={className}
       >
-        <p className="text-xs font-semibold uppercase tracking-[0.14em] text-primary/80">
-          Up next
-        </p>
-        <h2
-          id="dashboard-up-next-heading"
-          className="mt-2 text-2xl font-semibold tracking-tight"
-        >
-          Nothing queued yet
-        </h2>
-        <p className="mt-2 max-w-md text-sm leading-6 text-muted-foreground">
-          Add a movie to Watch Next and it will appear here, ready to start.
-        </p>
-        <div className="mt-5">
-          <Button asChild>
-            <Link href="/search">
-              <Search className="size-4" aria-hidden="true" />
-              Find a movie
-            </Link>
-          </Button>
+        <div className="flex h-full flex-col justify-center p-6 sm:p-8">
+          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-primary/80">
+            Up next
+          </p>
+          <h2
+            id="dashboard-up-next-heading"
+            className="mt-2 text-2xl font-semibold tracking-tight"
+          >
+            Nothing queued yet
+          </h2>
+          <p className="mt-2 max-w-md text-sm leading-6 text-muted-foreground">
+            Add a movie to Watch Next and it will appear here, ready to start.
+          </p>
+          <div className="mt-5">
+            <Button asChild>
+              <Link href="/search">
+                <Search className="size-4" aria-hidden="true" />
+                Find a movie
+              </Link>
+            </Button>
+          </div>
         </div>
       </GlassPanel>
     );
@@ -147,23 +174,27 @@ function UpNext({ item }: { item: LibraryMovie | undefined }) {
 
   return (
     <GlassPanel
-      variant="raised"
+      material="neu"
       as="section"
       aria-labelledby="dashboard-up-next-heading"
-      className="h-full p-5 sm:p-6"
+      className={className}
     >
-      <div className="flex flex-col gap-5 sm:flex-row sm:gap-6">
+      <div className="flex h-full flex-col gap-5 p-5 sm:flex-row sm:gap-6 sm:p-6">
         <Link
           href={`/library/${movie.id}`}
           className="group w-32 shrink-0 self-start rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background sm:w-40"
         >
-          <div className="overflow-hidden rounded-xl border border-border">
-            <MoviePoster
-              path={movie.posterPath}
-              title={movie.title}
-              priority
-              sizes="(max-width: 640px) 35vw, 160px"
-            />
+          {/* The poster is pressed into the surface rather than raised, so it
+              reads as sitting in the panel instead of floating on it. */}
+          <div className="neu-inset overflow-hidden rounded-xl p-2">
+            <div className="overflow-hidden rounded-lg">
+              <MoviePoster
+                path={movie.posterPath}
+                title={movie.title}
+                priority
+                sizes="(max-width: 640px) 35vw, 160px"
+              />
+            </div>
           </div>
         </Link>
 
@@ -277,16 +308,18 @@ async function DashboardContent() {
         className="mb-0"
       />
 
-      <Stagger className="grid gap-5 lg:grid-cols-3" stagger={0.08}>
-        <div className="lg:col-span-2">
-          <UpNext item={data.nextMovie[0]} />
-        </div>
-        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-1">
+      <Reveal>
+        <BentoCanvas>
+          <UpNext
+            item={data.nextMovie[0]}
+            className="col-span-2 lg:col-span-4 lg:row-span-2"
+          />
           <StatTile
             label="In your library"
             value={data.libraryCount}
             hint={data.libraryCount === 1 ? "movie saved" : "movies saved"}
             href="/library"
+            className="col-span-1 lg:col-span-2"
           />
           <StatTile
             label="Planned today"
@@ -297,38 +330,46 @@ async function DashboardContent() {
                 : "movie nights scheduled"
             }
             href="/schedule"
+            className="col-span-1 lg:col-span-2"
           />
-        </div>
-      </Stagger>
-
-      <Reveal as="section" aria-labelledby="dashboard-next-actions-heading">
-        <h2 id="dashboard-next-actions-heading" className="sr-only">
-          Next actions
-        </h2>
-        <div className="grid gap-4 sm:grid-cols-3">
-          <QuickAction
-            href={data.nextMovie.length > 0 ? "/watch-next" : "/search"}
-            icon={data.nextMovie.length > 0 ? ListOrdered : Search}
-            title={data.nextMovie.length > 0 ? "Watch Next" : "Search movies"}
-            description={
-              data.nextMovie.length > 0
-                ? "Your queue, in order"
-                : "Find something to add"
-            }
-          />
-          <QuickAction
-            href="/picker"
-            icon={Dices}
-            title="Pick for me"
-            description="Let WatchFlow choose"
-          />
-          <QuickAction
-            href="/schedule"
-            icon={CalendarDays}
-            title="Schedule"
-            description="Plan a movie night"
-          />
-        </div>
+          {/* The actions keep their own labelled region. It spans the full
+              bento row and sub-grids inside, so the landmark survives the
+              grid layout rather than being flattened into it. */}
+          <section
+            aria-labelledby="dashboard-next-actions-heading"
+            className="col-span-2 lg:col-span-6"
+          >
+            <h2 id="dashboard-next-actions-heading" className="sr-only">
+              Next actions
+            </h2>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3 sm:gap-5">
+              <QuickAction
+                href={data.nextMovie.length > 0 ? "/watch-next" : "/search"}
+                icon={data.nextMovie.length > 0 ? ListOrdered : Search}
+                title={
+                  data.nextMovie.length > 0 ? "Watch Next" : "Search movies"
+                }
+                description={
+                  data.nextMovie.length > 0
+                    ? "Your queue, in order"
+                    : "Find something to add"
+                }
+              />
+              <QuickAction
+                href="/picker"
+                icon={Dices}
+                title="Pick for me"
+                description="Let WatchFlow choose"
+              />
+              <QuickAction
+                href="/schedule"
+                icon={CalendarDays}
+                title="Schedule"
+                description="Plan a movie night"
+              />
+            </div>
+          </section>
+        </BentoCanvas>
       </Reveal>
 
       <TileSection
