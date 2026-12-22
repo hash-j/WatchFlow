@@ -1,12 +1,36 @@
 # WatchFlow Project Context
 
-Last updated: 2026-11-11
-Last updated by: Claude Code / v1 reminder release gate acceptance
+Last updated: 2026-12-23
+Last updated by: Claude Code / Production database migration to v1 schema
 Purpose: Canonical project handoff and single source of truth for coding agents  
-Current phase: Movies-only WatchFlow v1.0 release finalization. Series/TV and payments are deferred. Reminder release gate PASSED and end-to-end reminder acceptance PASS (owner-approved and owner-observed 2026-11-10); no further live reminder run. No Production change.
+Current phase: Movies-only WatchFlow v1.0 release. Series/TV and payments deferred. Reminder gate PASSED (owner-observed 2026-11-10). Production database now carries the full v1 schema; the Production deployment itself has not been made.
 Current branch: `codex/part-18-production-operations`.
-Current status: Reminder gate PASS on watchflow-dev-ops (HEAD 80754b3, VAPID configured): automatic QStash delivery at 19:32Z with 1 notification and 1 accepted push; Hashim saw the Chrome/Windows push and the in-app "Scheduled movie reminder" at 12:32 AM Karachi; bearer, VAPID and isolation verified; both QStash schedules paused; QA cleanup done. Remaining: a push decision and Hashim final web acceptance. See docs/V1_REMINDER_RELEASE_ACCEPTANCE.md.
+Current status: watchflow-production (pupzjbtjxtswslagxrbk) is at 30/30 migrations, latest 202611020002, verified after a full pg_dump backup. Vercel Production holds 13 of 15 environment variable names; the two Google Calendar OAuth values are still absent and fail lazily. Remaining: merge to `production`, deploy, smoke test, then create the QStash Production schedules paused. Both QStash schedules remain paused.
 This document records repository evidence, not assumptions about an uninspected Supabase project. Verify relevant statements against current code and update only affected sections after each milestone.
+
+## 2026-12-23 — Production database migrated to the v1 schema
+
+- Applied: all 18 pending migrations to watchflow-production (pupzjbtjxtswslagxrbk)
+  through the Supabase Management API, in version order, each checked before the
+  next was sent. Ledger moved from 12/30 to 30/30, latest `202611020002`.
+- Verified after: public tables 7 to 16; RLS enabled on all 16; zero tables without
+  RLS; 31 RLS policies; storage bucket `watchflow-artwork` present and private; the
+  new notification, push, scheduler and calendar tables all empty.
+- Data intact: 2 auth users, 2 profiles, 10 lists, 165 user_movies, 165 movies,
+  2 preferences. The one user_movies row newer than the Part 18 audit was created
+  2026-11-26 through ordinary use and predates the backup; migrations insert none.
+- Backup first: full logical pg_dump of schema and data taken 2026-11-27 and held
+  outside the repository; 485,595 bytes, 44 tables, 44 COPY sections, terminator
+  present. Supabase Free has no PITR, so this is the only restore point.
+- Vercel Production variables: 6 added this session (the three VAPID values, the
+  scheduler secret, and the calendar encryption key and version), generated fresh
+  and never printed. GOOGLE_CALENDAR_CLIENT_ID and GOOGLE_CALENDAR_CLIENT_SECRET
+  remain absent; both are validated lazily at runtime, so they do not block release.
+- Preview isolation holds: the `watchflow` project has no Preview-scope variables.
+- Not done: merge to `production`, Production deployment, Production smoke test, and
+  the QStash Production schedules. Both QStash schedules are still paused.
+- Next: owner approval to merge `codex/part-18-production-operations` into
+  `production` and deploy, then smoke test before any scheduler is activated.
 
 ## 2026-11-14 — v1 UI/UX sweep fixes (uncommitted, not deployed)
 
