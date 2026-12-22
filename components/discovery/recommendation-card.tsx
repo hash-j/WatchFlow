@@ -14,7 +14,7 @@ export function RecommendationCard({ item }: { item: RecommendationItem }) {
   const { movie } = item;
 
   return (
-    <article className="flex min-w-0 flex-col overflow-hidden rounded-xl border bg-card shadow-sm">
+    <article className="flex min-w-0 flex-col overflow-hidden rounded-xl glass glass-hairline">
       <div className="grid min-w-0 gap-4 p-4 md:grid-cols-[7rem_minmax(0,1fr)] lg:grid-cols-1">
         <div className="mx-auto w-full max-w-40 md:max-w-none lg:max-w-none">
           <MoviePoster

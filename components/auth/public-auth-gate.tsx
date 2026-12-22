@@ -15,7 +15,7 @@ export function AuthSessionFallback() {
   return (
     <div
       role="status"
-      className="rounded-xl border bg-card p-8 text-center text-sm text-muted-foreground shadow-sm"
+      className="rounded-xl glass glass-hairline p-8 text-center text-sm text-muted-foreground"
     >
       Checking your session…
     </div>

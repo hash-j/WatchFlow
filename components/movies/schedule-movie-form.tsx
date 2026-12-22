@@ -50,7 +50,7 @@ export function ScheduleMovieForm({
   }, [profileTimezone]);
 
   return (
-    <form action={action} className="min-w-0 space-y-5 rounded-xl border bg-card p-4 shadow-sm sm:p-5">
+    <form action={action} className="min-w-0 space-y-5 rounded-xl glass glass-hairline p-4 sm:p-5">
       <div>
         <h2 className="text-lg font-semibold">Schedule a movie</h2>
         <p className="mt-1 text-sm text-muted-foreground">

@@ -67,7 +67,7 @@ function DetailLoading() {
       {Array.from({ length: 3 }).map((_, index) => (
         <div
           key={index}
-          className="h-36 animate-pulse rounded-xl border bg-card"
+          className="h-36 animate-pulse rounded-xl glass glass-hairline"
         />
       ))}
     </div>
@@ -124,7 +124,7 @@ async function ListDetailContent({
         </p>
       ) : null}
 
-      <header className="rounded-xl border bg-card p-5 shadow-sm sm:p-6">
+      <header className="rounded-xl glass glass-hairline p-5 sm:p-6">
         <div className="flex flex-col justify-between gap-5 lg:flex-row lg:items-start">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
@@ -198,7 +198,7 @@ async function ListDetailContent({
         </h2>
 
         {data.movies.length === 0 ? (
-          <div className="mt-4 rounded-xl border border-dashed bg-card p-8 text-center">
+          <div className="mt-4 rounded-xl glass glass-hairline border-dashed p-8 text-center">
             <FolderOpen
               className="mx-auto size-10 text-muted-foreground"
               aria-hidden="true"

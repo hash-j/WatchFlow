@@ -142,7 +142,7 @@ export function MoviePicker({
         action={action}
         onSubmit={handleSubmit}
         aria-busy={isPending}
-        className="rounded-2xl border bg-card p-5 shadow-sm sm:p-6"
+        className="rounded-2xl glass glass-hairline p-5 sm:p-6"
       >
         {excludedIds.map((id) => (
           <input
@@ -434,7 +434,7 @@ export function MoviePicker({
       </div>
 
       {libraryCount === 0 ? (
-        <div className="rounded-xl border border-dashed bg-card p-8 text-center">
+        <div className="rounded-xl glass glass-hairline border-dashed p-8 text-center">
           <span className="mx-auto grid size-12 place-items-center rounded-2xl bg-rating text-rating-foreground shadow-sm">
             <Clapperboard className="size-6" aria-hidden="true" />
           </span>
@@ -455,7 +455,7 @@ export function MoviePicker({
           </ResponsiveActions>
         </div>
       ) : showActionOutput && state.status === "empty" ? (
-        <div className="rounded-xl border border-dashed bg-card p-6 text-center">
+        <div className="rounded-xl glass glass-hairline border-dashed p-6 text-center">
           <span className="mx-auto grid size-12 place-items-center rounded-2xl bg-rating text-rating-foreground shadow-sm">
             <RotateCcw className="size-5" aria-hidden="true" />
           </span>

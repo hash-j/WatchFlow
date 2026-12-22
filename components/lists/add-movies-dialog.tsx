@@ -280,7 +280,7 @@ export function AddMoviesDialog({
                   return (
                     <li
                       key={candidate.userMovieId}
-                      className="min-w-0 rounded-xl border bg-card p-3"
+                      className="min-w-0 rounded-xl glass glass-hairline p-3"
                     >
                       <label
                         className={`grid min-h-20 gap-3 ${

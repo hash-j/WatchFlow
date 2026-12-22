@@ -17,7 +17,7 @@ import type { StatisticsResult } from "@/lib/statistics/types";
 
 function EmptyLibraryState() {
   return (
-    <section className="rounded-xl border border-dashed bg-card p-8 text-center shadow-sm sm:p-10">
+    <section className="rounded-xl glass glass-hairline border-dashed p-8 text-center sm:p-10">
       <span className="mx-auto grid size-12 place-items-center rounded-2xl bg-rating text-rating-foreground shadow-sm">
         <LibraryBig className="size-6" aria-hidden="true" />
       </span>
@@ -43,7 +43,7 @@ function EmptyLibraryState() {
 function NoWatchedState() {
   return (
     <section
-      className="rounded-xl border border-dashed bg-card p-6 sm:p-8"
+      className="rounded-xl glass glass-hairline border-dashed p-6 sm:p-8"
       aria-labelledby="no-watched-heading"
     >
       <span className="grid size-11 place-items-center rounded-xl bg-rating text-rating-foreground shadow-sm">
@@ -102,7 +102,7 @@ export function StatisticsDashboard({ result }: { result: StatisticsResult }) {
 
       <div className="grid gap-6 lg:grid-cols-2">
         <section
-          className="min-w-0 rounded-xl border bg-card p-5 shadow-sm sm:p-6"
+          className="min-w-0 rounded-xl glass glass-hairline p-5 sm:p-6"
           aria-labelledby="status-distribution-heading"
         >
           <h2 id="status-distribution-heading" className="text-xl font-semibold">
@@ -119,7 +119,7 @@ export function StatisticsDashboard({ result }: { result: StatisticsResult }) {
         </section>
 
         <section
-          className="min-w-0 rounded-xl border bg-card p-5 shadow-sm sm:p-6"
+          className="min-w-0 rounded-xl glass glass-hairline p-5 sm:p-6"
           aria-labelledby="genre-distribution-heading"
         >
           <h2 id="genre-distribution-heading" className="text-xl font-semibold">
@@ -143,7 +143,7 @@ export function StatisticsDashboard({ result }: { result: StatisticsResult }) {
 
       {!result.emptyState.noWatchedMovies ? (
         <section
-          className="rounded-xl border bg-card p-5 shadow-sm sm:p-6"
+          className="rounded-xl glass glass-hairline p-5 sm:p-6"
           aria-labelledby="watched-over-time-heading"
         >
           <div className="flex items-start gap-3">
@@ -165,7 +165,7 @@ export function StatisticsDashboard({ result }: { result: StatisticsResult }) {
       ) : null}
 
       <section
-        className="rounded-xl border bg-card p-5 shadow-sm sm:p-6"
+        className="rounded-xl glass glass-hairline p-5 sm:p-6"
         aria-labelledby="rating-distribution-heading"
       >
         <div className="flex items-start gap-3">
@@ -203,7 +203,7 @@ export function StatisticsDashboard({ result }: { result: StatisticsResult }) {
       {!result.emptyState.noWatchedMovies ? (
         <div className="grid gap-6 lg:grid-cols-2">
           <section
-            className="min-w-0 rounded-xl border bg-card p-5 shadow-sm sm:p-6"
+            className="min-w-0 rounded-xl glass glass-hairline p-5 sm:p-6"
             aria-labelledby="top-rated-heading"
           >
             <h2 id="top-rated-heading" className="text-xl font-semibold">
@@ -221,7 +221,7 @@ export function StatisticsDashboard({ result }: { result: StatisticsResult }) {
           </section>
 
           <section
-            className="min-w-0 rounded-xl border bg-card p-5 shadow-sm sm:p-6"
+            className="min-w-0 rounded-xl glass glass-hairline p-5 sm:p-6"
             aria-labelledby="recently-watched-heading"
           >
             <h2 id="recently-watched-heading" className="text-xl font-semibold">

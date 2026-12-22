@@ -99,7 +99,7 @@ export function StatisticsSummary({ result }: { result: StatisticsResult }) {
         {cards.map((card) => (
           <div
             key={card.testId}
-            className="min-w-0 rounded-xl border bg-card p-5 shadow-sm"
+            className="min-w-0 rounded-xl glass glass-hairline p-5"
           >
             <dt className="text-sm font-medium text-muted-foreground">
               {card.label}

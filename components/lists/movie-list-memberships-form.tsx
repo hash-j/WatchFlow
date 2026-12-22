@@ -63,7 +63,7 @@ function MovieListMembershipsFormState({
   return (
     <section
       aria-labelledby="custom-lists-heading"
-      className="mt-10 rounded-xl border bg-card p-5 shadow-sm sm:p-6"
+      className="mt-10 rounded-xl glass glass-hairline p-5 sm:p-6"
     >
       <div className="flex min-w-0 flex-col justify-between gap-3 sm:flex-row sm:items-start">
         <div className="min-w-0">

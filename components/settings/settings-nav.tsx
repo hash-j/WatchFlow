@@ -28,7 +28,7 @@ export function SettingsNav() {
   return (
     <nav
       aria-label="Settings sections"
-      className="grid min-w-0 grid-cols-2 gap-1 rounded-xl border bg-card p-2 shadow-sm sm:grid-cols-3 lg:grid-cols-1"
+      className="grid min-w-0 grid-cols-2 gap-1 rounded-xl glass glass-hairline p-2 sm:grid-cols-3 lg:grid-cols-1"
     >
       {links.map(({ href, label, icon: Icon }) => (
         <Link

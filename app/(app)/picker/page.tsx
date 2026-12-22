@@ -23,7 +23,7 @@ function PickerContentLoading() {
   return (
     <div className="space-y-6" aria-busy="true">
       <span className="sr-only">Loading the private movie picker</span>
-      <div className="h-96 animate-pulse rounded-2xl border bg-card" />
+      <div className="h-96 animate-pulse rounded-2xl glass glass-hairline" />
     </div>
   );
 }

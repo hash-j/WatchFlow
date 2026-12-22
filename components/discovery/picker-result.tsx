@@ -30,7 +30,7 @@ export function PickerResult({
   }
 
   return (
-    <article className="overflow-hidden rounded-2xl border bg-card shadow-sm">
+    <article className="overflow-hidden rounded-2xl glass glass-hairline">
       <div className="grid min-w-0 gap-6 p-4 sm:p-6 md:grid-cols-[12rem_minmax(0,1fr)] lg:grid-cols-[15rem_minmax(0,1fr)]">
         <div className="mx-auto w-full max-w-48 md:max-w-none">
           <MoviePoster

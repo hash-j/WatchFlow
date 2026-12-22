@@ -174,7 +174,7 @@ export function LibraryControls({
         </div>
       ) : null}
 
-      <div className="min-w-0 space-y-4 rounded-xl border bg-card p-4">
+      <div className="min-w-0 space-y-4 rounded-xl glass glass-hairline p-4">
         <p className="text-sm text-muted-foreground" aria-live="polite">
           {pagination.totalItems === 0
             ? "0 matching movies"
@@ -251,7 +251,7 @@ export function LibraryControls({
         </div>
       </div>
 
-      <details className="rounded-xl border bg-card">
+      <details className="rounded-xl glass glass-hairline">
         <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
           <span className="inline-flex items-center gap-2">
             <Filter className="size-4" aria-hidden="true" />
@@ -390,7 +390,7 @@ export function LibraryControls({
         </div>
       ) : null}
 
-      <details className="rounded-xl border bg-card">
+      <details className="rounded-xl glass glass-hairline">
         <summary className="flex min-h-12 cursor-pointer list-none items-center px-4 py-3 font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
           Status guide
         </summary>

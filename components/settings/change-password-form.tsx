@@ -12,7 +12,7 @@ export function ChangePasswordForm({ passwordAccount }: { passwordAccount: boole
   const [state, action, pending] = useActionState(changePasswordAction, INITIAL_CHANGE_PASSWORD_STATE);
   const form = useRef<HTMLFormElement>(null);
   useEffect(() => { if (state.status === "success") form.current?.reset(); }, [state]);
-  return <section className="rounded-xl border bg-card p-5 shadow-sm sm:p-6">
+  return <section className="rounded-xl glass glass-hairline p-5 sm:p-6">
     <h2 className="text-xl font-semibold">Change password</h2>
     {!passwordAccount ? <p className="mt-2 text-sm text-muted-foreground">This account uses an external sign-in provider. Manage your password with that provider. To set an email password, use <Link href="/auth/forgot-password" className="underline">password recovery</Link>.</p> :
       <form ref={form} action={action} className="mt-5 max-w-lg space-y-4">

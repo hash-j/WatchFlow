@@ -8,7 +8,7 @@ export default async function PreferencesSettingsPage() {
   if (!data) redirect("/auth/login");
 
   return (
-    <section className="rounded-xl border bg-card p-5 shadow-sm sm:p-6">
+    <section className="rounded-xl glass glass-hairline p-5 sm:p-6">
       <h2 className="text-xl font-semibold">Preferences</h2>
       <p className="mt-1 text-sm text-muted-foreground">
         Choose your default Library view, movie status, display formats, and

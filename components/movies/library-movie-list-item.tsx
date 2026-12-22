@@ -15,7 +15,7 @@ export function LibraryMovieListItem({ item }: { item: LibraryMovieSummary }) {
     <article
       data-tmdb-id={item.movie.tmdbId}
       className={cn(
-        "grid min-w-0 grid-cols-[4.25rem_minmax(0,1fr)] items-start gap-3 overflow-hidden rounded-xl border bg-card p-3 shadow-sm sm:grid-cols-[5rem_minmax(0,1fr)] sm:gap-4 sm:p-4 md:grid-cols-[5rem_minmax(0,1fr)_minmax(10.5rem,auto)] md:items-center",
+        "grid min-w-0 grid-cols-[4.25rem_minmax(0,1fr)] items-start gap-3 overflow-hidden rounded-xl glass-solid glass-hairline p-3 sm:grid-cols-[5rem_minmax(0,1fr)] sm:gap-4 sm:p-4 md:grid-cols-[5rem_minmax(0,1fr)_minmax(10.5rem,auto)] md:items-center",
         MOVIE_STATUS_VISUALS[item.status].cardAccentClasses,
       )}
     >

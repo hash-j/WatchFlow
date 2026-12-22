@@ -70,7 +70,7 @@ export default function Home() {
 
         <div className="grid gap-4">
           {features.map(({ title, description, icon: Icon }) => (
-            <div key={title} className="rounded-xl border bg-card p-5 shadow-sm">
+            <div key={title} className="rounded-xl glass glass-hairline p-5">
               <span className="grid size-9 place-items-center rounded-lg bg-rating text-rating-foreground">
                 <Icon className="size-4" aria-hidden="true" />
               </span>

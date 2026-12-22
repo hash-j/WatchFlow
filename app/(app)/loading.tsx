@@ -9,7 +9,7 @@ export default function Loading() {
       </div>
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {Array.from({ length: 3 }).map((_, index) => (
-          <div key={index} className="h-36 rounded-xl border bg-card" />
+          <div key={index} className="h-36 rounded-xl glass glass-hairline" />
         ))}
       </div>
     </div>

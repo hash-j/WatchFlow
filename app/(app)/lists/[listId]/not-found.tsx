@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 
 export default function ListNotFound() {
   return (
-    <div className="mx-auto min-w-0 max-w-xl rounded-xl border bg-card p-4 text-center shadow-sm sm:p-8">
+    <div className="mx-auto min-w-0 max-w-xl rounded-xl glass glass-hairline p-4 text-center sm:p-8">
       <FolderX
         className="mx-auto size-10 text-muted-foreground"
         aria-hidden="true"

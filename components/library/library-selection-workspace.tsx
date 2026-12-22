@@ -378,7 +378,7 @@ function LibrarySelectionWorkspaceState({
         <div
           className={
             isSelecting
-              ? "flex flex-wrap items-center gap-2 rounded-xl border bg-card p-3 shadow-sm"
+              ? "flex flex-wrap items-center gap-2 rounded-xl glass glass-hairline p-3"
               : "flex flex-wrap items-center gap-2"
           }
         >

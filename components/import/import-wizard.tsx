@@ -522,7 +522,7 @@ export function ImportWizard() {
 
       {step === 1 ? (
         <div className="mt-6 space-y-4">
-          <details className="rounded-xl border bg-card">
+          <details className="rounded-xl glass glass-hairline">
             <summary className="flex min-h-12 cursor-pointer list-none items-center px-4 py-3 font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
               What happens during import?
             </summary>

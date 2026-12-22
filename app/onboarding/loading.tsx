@@ -5,7 +5,7 @@ export default function OnboardingLoading() {
         <span className="sr-only">Loading onboarding</span>
         <div className="h-12 w-40 animate-pulse rounded-lg bg-muted" />
         <div className="h-14 animate-pulse rounded-lg bg-muted" />
-        <div className="h-96 animate-pulse rounded-2xl border bg-card" />
+        <div className="h-96 animate-pulse rounded-2xl glass glass-hairline" />
       </div>
     </main>
   );

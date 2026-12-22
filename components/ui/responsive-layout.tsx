@@ -171,7 +171,7 @@ export function EmptyState({
   return (
     <section
       className={cn(
-        "min-w-0 rounded-2xl border border-border bg-surface px-4 py-8 text-center shadow-[0_1px_2px_hsl(var(--foreground)/0.03)] sm:px-8 sm:py-10",
+        "glass glass-hairline min-w-0 rounded-2xl px-4 py-8 text-center sm:px-8 sm:py-10",
         className,
       )}
     >

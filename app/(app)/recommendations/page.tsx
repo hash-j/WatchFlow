@@ -60,12 +60,12 @@ function RecommendationsLoading() {
       <span className="sr-only">
         Loading private rule-based recommendations
       </span>
-      <div className="h-36 animate-pulse rounded-xl border bg-card" />
+      <div className="h-36 animate-pulse rounded-xl glass glass-hairline" />
       <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
         {Array.from({ length: 6 }).map((_, index) => (
           <div
             key={index}
-            className="h-96 animate-pulse rounded-xl border bg-card"
+            className="h-96 animate-pulse rounded-xl glass glass-hairline"
           />
         ))}
       </div>
@@ -86,7 +86,7 @@ function RecommendationEmptyState({
   notice: string | null;
 }) {
   return (
-    <div className="rounded-xl border border-dashed bg-card p-8 text-center sm:p-10">
+    <div className="rounded-xl glass glass-hairline border-dashed p-8 text-center sm:p-10">
       <span className="mx-auto grid size-12 place-items-center rounded-2xl bg-rating text-rating-foreground shadow-sm">
         <Clapperboard className="size-6" aria-hidden="true" />
       </span>
@@ -163,7 +163,7 @@ async function RecommendationsContent({
 
   return (
     <div className="space-y-8">
-      <section className="rounded-xl border bg-card p-5 shadow-sm sm:p-6">
+      <section className="rounded-xl glass glass-hairline p-5 sm:p-6">
         <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
           <div>
             <Badge variant="outline">Rule-based recommendations</Badge>

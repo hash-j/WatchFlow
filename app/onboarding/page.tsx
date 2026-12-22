@@ -61,7 +61,7 @@ const benefits = [
 
 function WelcomeStep() {
   return (
-    <section className="rounded-2xl border bg-card p-5 shadow-sm sm:p-8 lg:p-10">
+    <section className="rounded-2xl glass glass-hairline p-5 sm:p-8 lg:p-10">
       <p className="inline-flex items-center gap-2 text-sm font-medium text-muted-foreground">
         <Sparkles className="size-4" aria-hidden="true" />
         Welcome to WatchFlow
@@ -127,7 +127,7 @@ async function FirstMoviesStep({
   );
 
   return (
-    <section className="rounded-2xl border bg-card p-4 shadow-sm sm:p-6 lg:p-8">
+    <section className="rounded-2xl glass glass-hairline p-4 sm:p-6 lg:p-8">
       <div>
         <div>
           <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Build your first library</h1>
@@ -215,7 +215,7 @@ export default async function OnboardingPage({ searchParams }: OnboardingPagePro
       {step === 1 ? (
         <WelcomeStep />
       ) : step === 2 ? (
-        <section className="rounded-2xl border bg-card p-5 shadow-sm sm:p-8">
+        <section className="rounded-2xl glass glass-hairline p-5 sm:p-8">
           <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Make WatchFlow feel like yours</h1>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">
             Choose three defaults that already shape schedules, search, and your Library. Everything remains editable in Settings.
