@@ -1,12 +1,39 @@
 # WatchFlow Project Context
 
 Last updated: 2026-12-23
-Last updated by: Claude Code / v1.1 design cut back to minimal
+Last updated by: Claude Code / v1.1 bento + neumorphism on two screens
 Purpose: Canonical project handoff and single source of truth for coding agents  
 Current phase: Movies-only WatchFlow v1.0 is LIVE in Production with reminders running. Series/TV and payments remain deferred. Next planned work is the v1.1 UI/UX rebuild, then a mobile app.
 Current branch: `design/v1.1-glass` (cut from `production`). Not merged.
 Current status: WatchFlow v1 is LIVE and fully operational. The Production reminder gate passed owner-observed, and `watchflow-prod-reminders` is now ACTIVE at a one-minute cadence, confirmed ticking with state SUCCESS. `watchflow-prod-calendar` and both dev schedules remain paused. Remaining: the two Google Calendar OAuth values before the calendar schedule is activated, and the planned v1.1 UI/UX rebuild.
 This document records repository evidence, not assumptions about an uninspected Supabase project. Verify relevant statements against current code and update only affected sections after each milestone.
+
+## 2026-12-23 — v1.1 direction changed to bento grid + neumorphism
+
+- Owner chose a new direction after the glass cutback: bento grid layout with a
+  neumorphic material. Applied to TWO screens only — `/dashboard` and the
+  landing page — deliberately, so the direction is judged before any sweep.
+  This follows the lesson recorded in the entry below.
+- New tokens `--neu-*` and classes `.neu`, `.neu-inset`, `.neu-press`,
+  `.neu-base`. The rest of the app still uses the flat `.glass` panel, so the
+  two materials coexist and either one can win.
+- Constraint worth knowing: neumorphism needs a mid-tone parent to extrude
+  from. On the app's near-black background the highlight has nowhere to go, so
+  `.neu-base` supplies a mid tone as a bento canvas rather than changing
+  `--background`. That keeps `lib/ux/theme.test.ts` untouched. The effect is
+  strong in light mode and deliberately subtle in dark.
+- Accessibility: a hairline edge is kept under the soft shadows. Neumorphism
+  normally relies on a low-contrast shadow silhouette as the only boundary,
+  which is not reliable; the edge and the existing focus rings stay.
+- `GlassPanel` gained a `material` variant (flat | neu) with compound
+  variants, so each material carries its own hover behaviour.
+- Dashboard bento: Up Next spans 4 columns and 2 rows, the two stat tiles fill
+  the right column, the actions take a full row and sub-grid inside a labelled
+  section. That section matters: `lib/ux/discoverability.test.ts` requires a
+  "Next actions" heading and caught its loss during the rebuild. The heading
+  was restored rather than the test changed.
+- Verification: ESLint clean, `tsc --noEmit` clean, 150 files / 1260 tests
+  pass, dev build Ready.
 
 ## 2026-12-23 — v1.1 design cut back to minimal (supersedes the glass entry below)
 
