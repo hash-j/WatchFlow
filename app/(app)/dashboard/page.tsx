@@ -1,4 +1,3 @@
-import Image from "next/image";
 import Link from "next/link";
 import { Suspense } from "react";
 import {
@@ -17,7 +16,7 @@ import { CountUp, Reveal, Stagger } from "@/components/ui/motion";
 import { PageContainer, PageHeader } from "@/components/ui/responsive-layout";
 import { getDashboardData } from "@/lib/library/supabase-overview";
 import { normalizeTimeZone } from "@/lib/library/timezone";
-import { getMovieReleaseYear, getTmdbImageUrl } from "@/lib/movies/images";
+import { getMovieReleaseYear } from "@/lib/movies/images";
 import type { LibraryMovie } from "@/lib/movies/types";
 import { getAuthContext } from "@/lib/supabase/auth";
 import { formatUserDateTime } from "@/lib/settings/formatting";
@@ -145,25 +144,12 @@ function UpNext({ item }: { item: LibraryMovie | undefined }) {
 
   const { movie } = item;
   const year = getMovieReleaseYear(movie.releaseDate);
-  const artwork = getTmdbImageUrl(movie.posterPath, "w780");
 
   return (
     <GlassPanel
       variant="raised"
       as="section"
       aria-labelledby="dashboard-up-next-heading"
-      overArtwork={Boolean(artwork)}
-      backdrop={
-        artwork ? (
-          <Image
-            src={artwork}
-            alt=""
-            fill
-            sizes="(max-width: 1024px) 100vw, 60vw"
-            className="scale-125 object-cover opacity-50 blur-3xl"
-          />
-        ) : null
-      }
       className="h-full p-5 sm:p-6"
     >
       <div className="flex flex-col gap-5 sm:flex-row sm:gap-6">
@@ -171,7 +157,7 @@ function UpNext({ item }: { item: LibraryMovie | undefined }) {
           href={`/library/${movie.id}`}
           className="group w-32 shrink-0 self-start rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background sm:w-40"
         >
-          <div className="overflow-hidden rounded-xl ring-1 ring-[hsl(var(--glass-border))] transition-transform duration-200 ease-out group-hover:-translate-y-1 motion-reduce:transition-none motion-reduce:group-hover:translate-y-0">
+          <div className="overflow-hidden rounded-xl border border-border">
             <MoviePoster
               path={movie.posterPath}
               title={movie.title}
@@ -241,16 +227,14 @@ function TileSection({
 }) {
   return (
     <section aria-labelledby={id}>
-      <GlassPanel className="py-2 pl-5 pr-2">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 id={id} className="text-lg font-semibold tracking-tight">
-            {title}
-          </h2>
-          <Button asChild variant="ghost" size="sm">
-            <Link href={href}>{linkLabel}</Link>
-          </Button>
-        </div>
-      </GlassPanel>
+      <div className="flex flex-wrap items-end justify-between gap-2">
+        <h2 id={id} className="text-lg font-semibold tracking-tight">
+          {title}
+        </h2>
+        <Button asChild variant="ghost" size="sm">
+          <Link href={href}>{linkLabel}</Link>
+        </Button>
+      </div>
 
       {items.length === 0 ? (
         <GlassPanel className="mt-4 p-5">

@@ -21,7 +21,7 @@ describe("Part 16F-A cinema theme foundation", () => {
     expect(css).toContain("--rating: 46.968326 91.701245% 52.745098%");
 
     const darkTheme = css.slice(css.indexOf(".dark {"));
-    expect(darkTheme).toContain("--background: 0 0% 5.3%");
+    expect(darkTheme).toContain("--background: 0 0% 7.058824%");
     expect(darkTheme).toContain("--foreground: 0 0% 96.078431%");
     expect(darkTheme).toContain("--card: 0 0% 11.764706%");
     expect(darkTheme).toContain("--border: 0 0% 17.254902%");
@@ -59,7 +59,7 @@ describe("Part 16F-A cinema theme foundation", () => {
     expect(navigation).not.toContain(
       'current && "bg-accent text-accent-foreground"',
     );
-    expect(shell).toContain("bg-sidebar/90 text-sidebar-foreground");
+    expect(shell).toContain("bg-sidebar text-sidebar-foreground");
     expect(mobile).toContain("bg-sidebar");
   });
 

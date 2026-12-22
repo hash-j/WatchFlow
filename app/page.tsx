@@ -27,8 +27,8 @@ const features = [
 
 export default function Home() {
   return (
-    <main className="app-ambient min-h-svh bg-background">
-      <nav className="glass glass-hairline sticky top-0 z-30 rounded-none border-x-0 border-t-0">
+    <main className="min-h-svh bg-background">
+      <nav className="border-b bg-background">
         <div className="mx-auto flex min-h-16 max-w-6xl flex-wrap items-center justify-between gap-2 px-4 py-2 sm:px-6">
           <Link href="/" className="font-semibold tracking-tight">
             WatchFlow

@@ -42,25 +42,13 @@
     --chart-5: 342 68% 52%;
     --radius: 0.75rem;
 
-    /* Glass material — tune the whole app's glass from here. */
-    --glass-bg: 0 0% 100% / 0.55;
-    --glass-bg-strong: 0 0% 100% / 0.72;
-    --glass-border: 220 13% 45% / 0.22;
-    --glass-highlight: 0 0% 100% / 1;
-    --glass-inner: 0 0% 100% / 0.85;
-    --glass-sheen-1: 0 0% 100% / 0.5;
-    --glass-sheen-2: 220 40% 60% / 0.07;
-    --glass-glow: 47 92% 53% / 0.18;
-    --glass-blur: 26px;
-    --glass-saturate: 1.7;
-    --glass-shadow: 0 1px 2px hsl(220 39% 11% / 0.05), 0 18px 44px -14px hsl(220 39% 11% / 0.16);
-    --glass-scrim: 0 0% 100% / 0.55;
-    --ambient-1: 47 92% 53% / 0.1;
-    --ambient-2: 220 50% 45% / 0.07;
-    --ambient-3: 280 50% 50% / 0.04;
+    /* Panel surface. Minimal by intent; see the components layer below. */
+    --glass-shadow: 0 1px 2px hsl(220 39% 11% / 0.04), 0 8px 24px -16px hsl(220 39% 11% / 0.1);
+    --glass-border: 220 13% 45% / 0.14;
+    --glass-scrim: 0 0% 100% / 0.6;
   }
   .dark {
-    --background: 0 0% 5.3%;
+    --background: 0 0% 7.058824%;
     --foreground: 0 0% 96.078431%;
     --card: 0 0% 11.764706%;
     --card-foreground: 0 0% 96.078431%;
@@ -97,22 +85,9 @@
     --chart-4: 282 72% 70%;
     --chart-5: 342 75% 65%;
 
-    /* Glass material — dark. Lighter tint over a deeper base reads as frosted. */
-    --glass-bg: 0 0% 100% / 0.075;
-    --glass-bg-strong: 0 0% 100% / 0.115;
-    --glass-border: 0 0% 100% / 0.15;
-    --glass-highlight: 0 0% 100% / 0.3;
-    --glass-inner: 0 0% 100% / 0.16;
-    --glass-sheen-1: 0 0% 100% / 0.1;
-    --glass-sheen-2: 220 80% 70% / 0.06;
-    --glass-glow: 47 92% 53% / 0.22;
-    --glass-blur: 30px;
-    --glass-saturate: 1.8;
-    --glass-shadow: 0 1px 2px hsl(0 0% 0% / 0.5), 0 20px 50px -14px hsl(0 0% 0% / 0.7);
+    --glass-shadow: 0 1px 2px hsl(0 0% 0% / 0.4), 0 8px 24px -16px hsl(0 0% 0% / 0.5);
+    --glass-border: 0 0% 100% / 0.08;
     --glass-scrim: 0 0% 4% / 0.62;
-    --ambient-1: 47 92% 53% / 0.14;
-    --ambient-2: 220 70% 55% / 0.1;
-    --ambient-3: 280 65% 55% / 0.06;
   }
 }
 
@@ -165,127 +140,42 @@
 }
 
 @layer components {
-  /* One frosted material. Every glass surface in the app goes through these. */
-  .glass {
+  /* The app's one panel surface. Deliberately minimal: a flat, quiet card
+     with a hairline border and a soft shadow. No blur, no sheen, no glow.
+     Every panel in the app goes through this, so the whole look is tuned,
+     or replaced, from here. */
+  .glass,
+  .glass-solid {
     position: relative;
-    background-color: hsl(var(--glass-bg));
-    /* A faint diagonal sheen. Real glass is never a flat wash, and this is
-       what separates a frosted pane from a plain translucent box. */
-    background-image: linear-gradient(
-      135deg,
-      hsl(var(--glass-sheen-1)) 0%,
-      transparent 42%,
-      transparent 58%,
-      hsl(var(--glass-sheen-2)) 100%
-    );
+    background-color: hsl(var(--surface));
     border: 1px solid hsl(var(--glass-border));
-    /* The inset top line is the lit edge of the pane. */
-    box-shadow: var(--glass-shadow), inset 0 1px 0 0 hsl(var(--glass-inner));
+    box-shadow: var(--glass-shadow);
   }
 
-  /* backdrop-filter is the expensive part of glass, and it composites every
-     frame. Phones get a lighter pane. */
-  @media (max-width: 767px) {
-    .glass {
-      --glass-blur: 16px;
-    }
+  /* For a panel that sits on top of another one. */
+  .glass-strong {
+    background-color: hsl(var(--surface-elevated));
   }
 
-  /* Hover state for interactive glass: the pane thickens and catches the
-     accent light. Applied through GlassPanel's `interactive` variant. */
+  /* Kept as a no-op so the class stays valid everywhere it is applied. The
+     decorative top highlight it used to draw was too much. */
+  .glass-hairline::before {
+    content: none;
+  }
+
+  /* Restrained hover, for panels that are links or buttons. */
   .glass-lift {
     transition:
-      transform 0.2s ease-out,
-      background-color 0.2s ease-out,
-      border-color 0.2s ease-out,
-      box-shadow 0.2s ease-out;
+      border-color 0.15s ease-out,
+      background-color 0.15s ease-out;
   }
 
   .glass-lift:hover {
-    transform: translateY(-2px);
-    background-color: hsl(var(--glass-bg-strong));
-    border-color: hsl(var(--glass-highlight));
-    box-shadow:
-      var(--glass-shadow),
-      inset 0 1px 0 0 hsl(var(--glass-inner)),
-      0 0 0 1px hsl(var(--glass-glow)),
-      0 24px 60px -18px hsl(var(--glass-glow));
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .glass-lift,
-    .glass-lift:hover {
-      transition: none;
-      transform: none;
-    }
-  }
-
-  /* Blurred artwork placed behind a pane so the glass has something real to
-     refract. Sits below the content layer, never above it. */
-  .glass-art {
-    position: absolute;
-    inset: 0;
-    z-index: 0;
-    overflow: hidden;
-    border-radius: inherit;
-    pointer-events: none;
-  }
-
-  .glass-strong {
-    background-color: hsl(var(--glass-bg-strong));
-  }
-
-  /* The look of glass without the compositing cost. For surfaces that repeat
-     many times in a list, where backdrop-filter would be paid per item and
-     the blur would barely be visible anyway. Same rim, sheen and lit edge. */
-  .glass-solid {
-    position: relative;
     background-color: hsl(var(--surface-elevated));
-    background-image: linear-gradient(
-      135deg,
-      hsl(var(--glass-sheen-1)) 0%,
-      transparent 42%,
-      transparent 58%,
-      hsl(var(--glass-sheen-2)) 100%
-    );
-    border: 1px solid hsl(var(--glass-border));
-    box-shadow: var(--glass-shadow), inset 0 1px 0 0 hsl(var(--glass-inner));
   }
 
-  /* Blur is applied only where the browser supports it; otherwise the panel
-     falls back to a solid surface so text never sits on a transparent wash. */
-  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-    .glass,
-    .glass-strong {
-      background-color: hsl(var(--surface));
-    }
-  }
-
-  @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-    .glass {
-      -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
-      backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
-    }
-  }
-
-  /* Hairline along the top edge: what makes a panel read as glass rather than
-     as a flat translucent box. */
-  .glass-hairline::before {
-    content: "";
-    position: absolute;
-    inset-inline: 0;
-    top: 0;
-    height: 1px;
-    background: linear-gradient(
-      90deg,
-      transparent,
-      hsl(var(--glass-highlight)),
-      transparent
-    );
-    pointer-events: none;
-  }
-
-  /* Scrim for glass sitting over poster artwork, so text keeps its contrast. */
+  /* Still needed wherever a panel genuinely sits over artwork, so that text
+     keeps its contrast. */
   .glass-scrim::after {
     content: "";
     position: absolute;
@@ -295,23 +185,9 @@
     z-index: 0;
   }
 
-  /* A single, very low-contrast ambient wash. Glass needs something behind it
-     to refract; without this the panels read as flat grey boxes. */
+  /* No ambient wash. The class stays so layouts need no edit. */
   .app-ambient {
     position: relative;
-    isolation: isolate;
-  }
-
-  .app-ambient::before {
-    content: "";
-    position: fixed;
-    inset: 0;
-    z-index: -1;
-    pointer-events: none;
-    background:
-      radial-gradient(60rem 40rem at 85% -10%, hsl(var(--ambient-1)), transparent 60%),
-      radial-gradient(50rem 36rem at 5% 105%, hsl(var(--ambient-2)), transparent 60%),
-      radial-gradient(44rem 30rem at 50% 40%, hsl(var(--ambient-3)), transparent 65%);
   }
 }
 

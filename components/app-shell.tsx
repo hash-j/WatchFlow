@@ -27,8 +27,8 @@ export function AppShell({
   const identity = profileName ?? email ?? "WatchFlow member";
 
   return (
-    <div className="app-ambient min-h-svh bg-background lg:grid lg:grid-cols-[17rem_minmax(0,1fr)]">
-      <aside className="sticky top-0 hidden h-svh border-r border-[hsl(var(--glass-border))] bg-sidebar/90 text-sidebar-foreground backdrop-blur-xl supports-[backdrop-filter]:bg-sidebar/75 lg:block">
+    <div className="min-h-svh bg-background lg:grid lg:grid-cols-[17rem_minmax(0,1fr)]">
+      <aside className="sticky top-0 hidden h-svh border-r border-border bg-sidebar text-sidebar-foreground lg:block">
         <div className="flex h-full flex-col">
           <div className="flex h-16 items-center justify-between gap-4 border-b border-[hsl(var(--glass-border))] px-5">
             <Link
