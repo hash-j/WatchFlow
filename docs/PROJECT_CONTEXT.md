@@ -57,8 +57,16 @@ This document records repository evidence, not assumptions about an uninspected 
 - A local production build still cannot run on this host (Windows Application
   Control blocks Next's SWC binary), so the Vercel dev build remains the real
   build check. See the note at the Part 18 entry.
-- Outstanding: public marketing pages are a separate pass, and the mobile app
-  follows the UI work.
+- Public pages are now done too. `InformationPage` wraps its body in a glass
+  panel, which covers Privacy, Terms, Support, Account deletion and About from
+  one component; the public layout header and landing nav are frosted sticky
+  bars; both public surfaces carry the ambient wash. `PublicFooter` lives in
+  the ROOT layout, so its glass treatment reaches every screen.
+- Gotcha worth remembering: `GlassPanel` renders its children inside its own
+  wrapper div. Layout classes that act on direct children (`space-y-*`, `flex`)
+  must go on an inner element, not on the panel. This bit twice.
+- Outstanding: the mobile app follows the UI work. `/protected` and its two
+  starter components are still present by choice.
 
 ## 2026-12-23 — Production reminder scheduler ACTIVATED
 
