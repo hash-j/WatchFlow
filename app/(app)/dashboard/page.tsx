@@ -1,3 +1,4 @@
+import Image from "next/image";
 import Link from "next/link";
 import { Suspense } from "react";
 import {
@@ -16,7 +17,7 @@ import { CountUp, Reveal, Stagger } from "@/components/ui/motion";
 import { PageContainer, PageHeader } from "@/components/ui/responsive-layout";
 import { getDashboardData } from "@/lib/library/supabase-overview";
 import { normalizeTimeZone } from "@/lib/library/timezone";
-import { getMovieReleaseYear } from "@/lib/movies/images";
+import { getMovieReleaseYear, getTmdbImageUrl } from "@/lib/movies/images";
 import type { LibraryMovie } from "@/lib/movies/types";
 import { getAuthContext } from "@/lib/supabase/auth";
 import { formatUserDateTime } from "@/lib/settings/formatting";
@@ -26,7 +27,7 @@ function DashboardLoading() {
   return (
     <div className="space-y-8" aria-busy="true">
       <span className="sr-only">Loading your dashboard</span>
-      <div className="h-28 animate-pulse rounded-2xl bg-muted/60" />
+      <div className="glass glass-hairline h-28 animate-pulse rounded-2xl" />
       <div className="grid gap-5 lg:grid-cols-3">
         <div className="glass glass-hairline h-64 animate-pulse rounded-2xl lg:col-span-2" />
         <div className="grid gap-5">
@@ -144,12 +145,25 @@ function UpNext({ item }: { item: LibraryMovie | undefined }) {
 
   const { movie } = item;
   const year = getMovieReleaseYear(movie.releaseDate);
+  const artwork = getTmdbImageUrl(movie.posterPath, "w780");
 
   return (
     <GlassPanel
       variant="raised"
       as="section"
       aria-labelledby="dashboard-up-next-heading"
+      overArtwork={Boolean(artwork)}
+      backdrop={
+        artwork ? (
+          <Image
+            src={artwork}
+            alt=""
+            fill
+            sizes="(max-width: 1024px) 100vw, 60vw"
+            className="scale-125 object-cover opacity-50 blur-3xl"
+          />
+        ) : null
+      }
       className="h-full p-5 sm:p-6"
     >
       <div className="flex flex-col gap-5 sm:flex-row sm:gap-6">
@@ -227,14 +241,16 @@ function TileSection({
 }) {
   return (
     <section aria-labelledby={id}>
-      <div className="flex flex-wrap items-end justify-between gap-2">
-        <h2 id={id} className="text-lg font-semibold tracking-tight">
-          {title}
-        </h2>
-        <Button asChild variant="ghost" size="sm">
-          <Link href={href}>{linkLabel}</Link>
-        </Button>
-      </div>
+      <GlassPanel className="py-2 pl-5 pr-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 id={id} className="text-lg font-semibold tracking-tight">
+            {title}
+          </h2>
+          <Button asChild variant="ghost" size="sm">
+            <Link href={href}>{linkLabel}</Link>
+          </Button>
+        </div>
+      </GlassPanel>
 
       {items.length === 0 ? (
         <GlassPanel className="mt-4 p-5">

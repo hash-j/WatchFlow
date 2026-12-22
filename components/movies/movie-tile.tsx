@@ -37,20 +37,24 @@ export function MovieTile({
         className,
       )}
     >
-      <div className="overflow-hidden rounded-xl ring-1 ring-[hsl(var(--glass-border))] transition-transform duration-200 ease-out group-hover:-translate-y-1 motion-reduce:transition-none motion-reduce:group-hover:translate-y-0">
+      <div className="glass-lift overflow-hidden rounded-xl ring-1 ring-[hsl(var(--glass-border))]">
         <MoviePoster
           path={movie.posterPath}
           title={movie.title}
           priority={priority}
           sizes="(max-width: 640px) 40vw, (max-width: 1280px) 20vw, 180px"
         />
+        {/* The caption is a frosted bar fused to the poster. It sits over the
+            page background rather than the artwork, so contrast is safe. */}
+        <div className="glass glass-hairline rounded-none border-x-0 border-b-0 p-3">
+          <h3 className="line-clamp-2 break-words text-sm font-semibold leading-tight group-hover:underline">
+            {movie.title}
+          </h3>
+          <p className="mt-1 truncate text-xs text-muted-foreground">
+            {meta ?? year ?? "Date unavailable"}
+          </p>
+        </div>
       </div>
-      <h3 className="mt-3 line-clamp-2 break-words text-sm font-semibold leading-tight group-hover:underline">
-        {movie.title}
-      </h3>
-      <p className="mt-1 truncate text-xs text-muted-foreground">
-        {meta ?? year ?? "Date unavailable"}
-      </p>
     </Link>
   );
 }

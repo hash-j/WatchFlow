@@ -29,8 +29,7 @@ const glassPanelVariants = cva(
         tile: "glass-hairline rounded-xl",
       },
       interactive: {
-        true:
-          "transition-[transform,background-color,border-color,box-shadow] duration-200 ease-out hover:-translate-y-0.5 hover:border-[hsl(var(--glass-highlight))] focus-within:border-[hsl(var(--glass-highlight))] motion-reduce:transition-none motion-reduce:hover:translate-y-0",
+        true: "glass-lift focus-within:border-[hsl(var(--glass-highlight))]",
         false: "",
       },
       /** Adds a scrim layer, required when glass sits over poster artwork. */
@@ -50,19 +49,42 @@ const glassPanelVariants = cva(
 export type GlassPanelProps = React.HTMLAttributes<HTMLDivElement> &
   VariantProps<typeof glassPanelVariants> & {
     as?: "div" | "section" | "article" | "aside" | "header" | "nav";
+    /**
+     * Decorative artwork rendered behind the pane so the blur has something
+     * to refract. Pair it with `overArtwork` to keep text contrast.
+     */
+    backdrop?: React.ReactNode;
   };
 
 const GlassPanel = React.forwardRef<HTMLDivElement, GlassPanelProps>(
   (
-    { as: Component = "div", className, variant, interactive, overArtwork, children, ...props },
+    {
+      as: Component = "div",
+      className,
+      variant,
+      interactive,
+      overArtwork,
+      backdrop,
+      children,
+      ...props
+    },
     ref,
   ) => (
     <Component
       ref={ref}
-      className={cn(glassPanelVariants({ variant, interactive, overArtwork }), className)}
+      className={cn(
+        glassPanelVariants({ variant, interactive, overArtwork }),
+        "overflow-hidden",
+        className,
+      )}
       {...props}
     >
-      {/* Content sits above the scrim pseudo-element. */}
+      {backdrop ? (
+        <div className="glass-art" aria-hidden="true">
+          {backdrop}
+        </div>
+      ) : null}
+      {/* Content sits above both the artwork and the scrim pseudo-element. */}
       <div className="relative z-[1] min-w-0">{children}</div>
     </Component>
   ),
