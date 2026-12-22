@@ -1,12 +1,37 @@
 # WatchFlow Project Context
 
 Last updated: 2026-12-23
-Last updated by: Claude Code / v1 Production deployment
+Last updated by: Claude Code / QStash Production schedules created paused
 Purpose: Canonical project handoff and single source of truth for coding agents  
 Current phase: Movies-only WatchFlow v1.0 release. Series/TV and payments deferred. Reminder gate PASSED (owner-observed 2026-11-10). Production database now carries the full v1 schema; the Production deployment itself has not been made.
 Current branch: `production` (merged from `codex/part-18-production-operations`).
-Current status: WatchFlow v1 is DEPLOYED to Production. watchflow-production is at 30/30 migrations; the `production` branch is at 9409771 and the Vercel Production deployment reports Ready. Smoke tests pass: public routes 200, /auth/sign-up not 404, /dashboard and /settings redirect to /auth/login, both internal scheduler endpoints return 401 unauthenticated and with a bad bearer, and no server-only secret appears in 703KB of live browser JS. Remaining: create the two QStash Production schedules (paused), and supply the two Google Calendar OAuth values. Both existing QStash schedules remain paused.
+Current status: WatchFlow v1 is DEPLOYED to Production and fully wired, with no scheduler running. watchflow-production is at 30/30 migrations; `production` is at the deployed merge and Vercel reports Ready; smoke tests, scheduler 401s and the client secret scan all pass. Four QStash EU schedules now exist and ALL FOUR ARE PAUSED: the two dev ones and the two new Production ones (`watchflow-prod-reminders`, `watchflow-prod-calendar`, both `* * * * *`). Scheduled reminders therefore do not fire in Production until a schedule is resumed. Remaining: an owner-observed Production reminder acceptance run before activation, plus the two Google Calendar OAuth values.
 This document records repository evidence, not assumptions about an uninspected Supabase project. Verify relevant statements against current code and update only affected sections after each milestone.
+
+## 2026-12-23 — QStash Production schedules created (paused)
+
+- Created two QStash EU schedules against the live deployment, matching the dev
+  contract: `GET`, retries 0, timeout 55000, Authorization forwarded as a header,
+  no credential in the URL.
+  - `watchflow-prod-reminders` -> `/api/internal/notifications/scheduled-reminders`
+  - `watchflow-prod-calendar`  -> `/api/internal/calendar/sync`
+  Both use `* * * * *`, the one-minute cadence this document specifies, rather than
+  the five-minute dev pattern that only existed because of a GitHub Actions floor.
+- The `Upstash-Paused: true` creation header was NOT honoured by the API: both were
+  created active and paused immediately afterwards by an explicit pause call. The
+  QStash events log shows zero entries for the production URL, so neither schedule
+  ever fired. Future schedule creation should assume create-then-pause, not
+  create-paused.
+- All four EU schedules now read `isPaused: true` (2 dev, 2 Production). Active
+  schedule count is 0.
+- Before wiring, the Production scheduler secret was verified live: authenticated
+  GET to both endpoints returned HTTP 200 with all-zero aggregates
+  (claimedJobs 0 / attemptedDeliveries 0; claimed 0 / succeeded 0), confirming the
+  Vercel value matches and both executors run correctly against the v1 schema.
+- Not done: no Production reminder acceptance run has been performed, and no
+  schedule has been activated. Google Calendar OAuth values remain absent.
+- Next: schedule a real Production reminder fixture, resume
+  `watchflow-prod-reminders` for an owner-observed run, then decide activation.
 
 ## 2026-12-23 — WatchFlow v1 deployed to Production
 
