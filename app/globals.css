@@ -87,7 +87,7 @@
     --border: 0 0% 17.254902%;
     --input: 0 0% 25%;
     --ring: 46.968326 91.701245% 52.745098%;
-    --sidebar: 0 0% 0%;
+    --sidebar: 0 0% 5.5%;
     --sidebar-foreground: 0 0% 96.078431%;
     --sidebar-muted: 0 0% 62.745098%;
     --sidebar-active: 46.968326 91.701245% 52.745098%;
@@ -231,6 +231,14 @@
     box-shadow:
       var(--depth-shadow-hover),
       inset 0 1px 0 0 hsl(var(--depth-hairline));
+  }
+
+  /* Chrome: sidebars, headers, footers. Deliberately the LOWEST tier, below
+     the page background, so framing recedes and content comes forward. The
+     full ramp on dark is chrome 5.5% < page 7.1% < panel 10.5% < raised 14.5%. */
+  .depth-chrome {
+    background-color: hsl(var(--depth-canvas));
+    border-color: hsl(var(--depth-edge));
   }
 
   /* Reserved for the one tile that is the point of a screen. */

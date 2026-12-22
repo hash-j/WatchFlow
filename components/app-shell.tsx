@@ -28,7 +28,7 @@ export function AppShell({
 
   return (
     <div className="min-h-svh bg-background lg:grid lg:grid-cols-[17rem_minmax(0,1fr)]">
-      <aside className="sticky top-0 hidden h-svh border-r border-border bg-sidebar text-sidebar-foreground lg:block">
+      <aside className="sticky top-0 hidden h-svh border-r border-[hsl(var(--depth-edge))] bg-sidebar text-sidebar-foreground lg:block">
         <div className="flex h-full flex-col">
           <div className="flex h-16 items-center justify-between gap-4 border-b border-[hsl(var(--glass-border))] px-5">
             <Link

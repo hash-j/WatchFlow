@@ -32,7 +32,7 @@ export function PublicInformationLinks({ label }: { label: string }) {
 
 export function PublicFooter() {
   return (
-    <footer className="border-t bg-background px-4 py-5 text-muted-foreground sm:px-6">
+    <footer className="depth-chrome border-t px-4 py-5 text-muted-foreground sm:px-6">
       <div className="mx-auto flex max-w-6xl flex-col gap-2">
         <p className="text-sm font-medium text-foreground">WatchFlow</p>
         <PublicInformationLinks label="Public information" />

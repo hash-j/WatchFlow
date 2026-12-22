@@ -30,7 +30,7 @@ export default function Home() {
 
   return (
     <main className="min-h-svh bg-background">
-      <nav className="border-b bg-background">
+      <nav className="depth-chrome border-b">
         <div className="mx-auto flex min-h-16 max-w-6xl flex-wrap items-center justify-between gap-2 px-4 py-2 sm:px-6">
           <Link href="/" className="font-semibold tracking-tight">
             WatchFlow

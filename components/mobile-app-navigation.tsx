@@ -41,7 +41,7 @@ export function MobileAppNavigation({
   }, [pathname]);
 
   return (
-    <header className="sticky top-0 z-40 border-b border-border bg-background lg:hidden">
+    <header className="depth-chrome sticky top-0 z-40 border-b lg:hidden">
       <div className="flex min-h-16 min-w-0 items-center gap-3 px-4 sm:px-6">
         <Button
           ref={triggerRef}
