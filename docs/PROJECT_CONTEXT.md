@@ -1,12 +1,38 @@
 # WatchFlow Project Context
 
 Last updated: 2026-12-23
-Last updated by: Claude Code / v1.1 glass design rolled across the app
+Last updated by: Claude Code / v1.1 design cut back to minimal
 Purpose: Canonical project handoff and single source of truth for coding agents  
 Current phase: Movies-only WatchFlow v1.0 is LIVE in Production with reminders running. Series/TV and payments remain deferred. Next planned work is the v1.1 UI/UX rebuild, then a mobile app.
 Current branch: `design/v1.1-glass` (cut from `production`). Not merged.
 Current status: WatchFlow v1 is LIVE and fully operational. The Production reminder gate passed owner-observed, and `watchflow-prod-reminders` is now ACTIVE at a one-minute cadence, confirmed ticking with state SUCCESS. `watchflow-prod-calendar` and both dev schedules remain paused. Remaining: the two Google Calendar OAuth values before the calendar schedule is activated, and the planned v1.1 UI/UX rebuild.
 This document records repository evidence, not assumptions about an uninspected Supabase project. Verify relevant statements against current code and update only affected sections after each milestone.
+
+## 2026-12-23 — v1.1 design cut back to minimal (supersedes the glass entry below)
+
+- The owner reviewed the full glass rollout and rejected it: too much, looked
+  weird. The material was cut back to a flat, quiet panel — a hairline border
+  and a soft shadow, nothing else.
+- Removed: backdrop blur and saturation, the diagonal sheen, the lit inner
+  edge, the hover glow, the ambient background wash, the blurred poster behind
+  Up Next, the frosted caption bars on movie tiles, the frosted section rails,
+  and the frosted sidebar, mobile header, public header, landing nav and footer.
+- Restored to pre-redesign values: dark `--background` (0 0% 7.058824%) and the
+  sidebar classes. Both `lib/ux/theme.test.ts` assertions were restored with
+  them, so that file pins the original Part 16F-A decisions again. There are no
+  longer any design-contract test edits from this work.
+- Kept, because they were not the problem: the `poster_path, release_date`
+  fields added to `readDashboardData` (the dashboard had no artwork before
+  that), the dashboard layout, the single `GlassPanel` primitive, and the
+  removal of the unreferenced starter scaffolding.
+- `.glass-hairline` and `.app-ambient` remain as no-op classes so that no
+  layout needed editing to calm the design. `GlassPanel` lost its unused
+  `backdrop` prop.
+- Lesson for the next design pass: the owner approved the material on ONE page,
+  but approving a prototype is not approving it applied to 49 files. Roll out a
+  visual direction to a couple of screens and re-check before sweeping.
+- Verification after the cutback: ESLint clean, `tsc --noEmit` clean, 150 files
+  / 1260 tests pass, dev build Ready.
 
 ## 2026-12-23 — v1.1 glass design rolled across the app
 
