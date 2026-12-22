@@ -1,12 +1,44 @@
 # WatchFlow Project Context
 
 Last updated: 2026-12-23
-Last updated by: Claude Code / v1.1 depth material approved and rolled out
+Last updated by: Claude Code / v1.1 depth material complete, awaiting owner review
 Purpose: Canonical project handoff and single source of truth for coding agents  
 Current phase: Movies-only WatchFlow v1.0 is LIVE in Production with reminders running. Series/TV and payments remain deferred. Next planned work is the v1.1 UI/UX rebuild, then a mobile app.
 Current branch: `design/v1.1-glass` (cut from `production`). Not merged. Carries the full v1.1 redesign: depth material app-wide, bento on the dashboard and landing page.
 Current status: WatchFlow v1 is LIVE and fully operational. The Production reminder gate passed owner-observed, and `watchflow-prod-reminders` is now ACTIVE at a one-minute cadence, confirmed ticking with state SUCCESS. `watchflow-prod-calendar` and both dev schedules remain paused. Remaining: the two Google Calendar OAuth values before the calendar schedule is activated, and the planned v1.1 UI/UX rebuild.
 This document records repository evidence, not assumptions about an uninspected Supabase project. Verify relevant statements against current code and update only affected sections after each milestone.
+
+## 2026-12-23 — depth material: edge clipping fix and final panel conversions
+
+- **Implementation fix worth remembering.** The lit top edge was drawn as a
+  `::before` strip. A pseudo-element is NOT clipped by its parent's
+  `border-radius` (only `overflow: hidden` does that), so on every rounded
+  panel the 1px line ran straight past the corner curve as small ticks. It is
+  now an `inset 0 1px 0 0` box-shadow, which IS clipped by the radius. Keep
+  the edge in the box-shadow; do not reintroduce a pseudo-element. This also
+  removed one pseudo-element per panel, which matters on the 165-item library.
+- Full route audit done: all 35 routes carry the material, directly or through
+  a shared primitive (`Card`, `EmptyState`, `InformationPage`). Auth pages
+  look bare at page level but carry it via their form components.
+- Two panels the earlier sweep had missed, both converted:
+  `lists/list-load-error.tsx` (old `bg-card` + `shadow-sm`; its destructive
+  border is a utility so it still wins over the material's edge colour) and
+  the inactive step chip in `import-wizard.tsx`.
+- Also fixed a pre-existing dark-theme gap found in that file: the completed
+  step chip had no `dark:` variant and rendered near-white green on dark.
+- **Deliberately NOT panels** — do not "fix" these in a future sweep: form
+  controls (input, select, checkbox, button), dialogs, the sticky mobile
+  toolbar, `DataScrollRegion` (holds a scrolling table, must stay opaque),
+  sidebar and mobile nav chrome, and the danger-zone blocks on
+  `/settings/data` (red outline, no fill, intentionally unlike everything
+  else).
+- Scope reminder: the MATERIAL is app-wide; the BENTO LAYOUT is only on
+  `/dashboard` and the landing page. The other 33 routes keep their original
+  layouts.
+- `/protected` is dead Supabase starter-kit scaffolding, never linked, but
+  `lib/auth/routes.test.ts:406` pins its redirect. Left in place.
+- Verification: ESLint clean, `tsc --noEmit` clean, 150 files / 1260 tests
+  pass, dev build Ready, corner clipping confirmed visually.
 
 ## 2026-12-23 — depth material APPROVED and rolled across the app
 
