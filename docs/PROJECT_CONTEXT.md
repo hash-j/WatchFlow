@@ -1,12 +1,42 @@
 # WatchFlow Project Context
 
 Last updated: 2026-12-23
-Last updated by: Claude Code / v1.1 bento with a dark-native depth material
+Last updated by: Claude Code / v1.1 depth material approved and rolled out
 Purpose: Canonical project handoff and single source of truth for coding agents  
 Current phase: Movies-only WatchFlow v1.0 is LIVE in Production with reminders running. Series/TV and payments remain deferred. Next planned work is the v1.1 UI/UX rebuild, then a mobile app.
-Current branch: `design/v1.1-glass` (cut from `production`). Not merged.
+Current branch: `design/v1.1-glass` (cut from `production`). Not merged. Carries the full v1.1 redesign: depth material app-wide, bento on the dashboard and landing page.
 Current status: WatchFlow v1 is LIVE and fully operational. The Production reminder gate passed owner-observed, and `watchflow-prod-reminders` is now ACTIVE at a one-minute cadence, confirmed ticking with state SUCCESS. `watchflow-prod-calendar` and both dev schedules remain paused. Remaining: the two Google Calendar OAuth values before the calendar schedule is activated, and the planned v1.1 UI/UX rebuild.
 This document records repository evidence, not assumptions about an uninspected Supabase project. Verify relevant statements against current code and update only affected sections after each milestone.
+
+## 2026-12-23 — depth material APPROVED and rolled across the app
+
+- Owner approved the dark-native depth material on the dashboard and landing
+  page. It now serves every panel in the app.
+- The rollout was ONE CSS change, not a file sweep. The app already routes all
+  of its surfaces through a single class, so `.glass`, `.glass-solid` and
+  `.depth` are simply kept in step inside the components layer. Nothing in
+  `app/` or `components/` needed editing. This is the payoff for treating the
+  surface as a material in one place.
+- One trap found during the rollout: `.glass-hairline::before { content: none }`
+  existed as a no-op from the earlier cutback, and 81 panels still carry that
+  class. Left in place it would have silently suppressed the lit top edge on
+  every one of them. The rule was removed; the class is now undefined and
+  inert, as is `.app-ambient`. Neither needed removing from markup.
+- `--glass-border` and `--glass-scrim` stay defined: `app-shell.tsx`,
+  `mobile-app-navigation.tsx` and the over-artwork scrim still reference them.
+- Current design state of v1.1, for anyone picking this up:
+  - Material: depth (lightness tiers + lit top edge + contact shadow). One
+    system, both themes, tuned from the `--depth-*` token block.
+  - Layout: bento grid on `/dashboard` and the landing page. Other screens
+    keep their existing layouts and simply inherit the material.
+  - `.depth-accent` marks one focal tile per screen. Do not use it twice.
+- Verification: ESLint clean, `tsc --noEmit` clean, 150 files / 1260 tests
+  pass, dev build Ready. Dev smoke: all ten public routes 200,
+  `/dashboard`, `/settings`, `/library`, `/schedule`, `/statistics` redirect
+  to `/auth/login`, `/auth/sign-up` does not 404. The depth classes were
+  confirmed present in the served stylesheet.
+- Still on `design/v1.1-glass`, not merged. Production remains at `ddeb815`
+  with the reminder scheduler running throughout.
 
 ## 2026-12-23 — bento kept, neumorphism replaced by a dark-native depth material
 
