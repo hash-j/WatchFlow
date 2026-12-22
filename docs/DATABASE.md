@@ -1,5 +1,264 @@
 # WatchFlow Database
 
+## Part 18J-D disconnect reconciliation
+
+Forward migration
+`202609300005_part_18j_d_disconnect_reconciliation.sql` replaces only the
+existing Google connection upsert/disconnect and calendar claim/finalize
+contracts, and adds the narrow
+`watchflow_is_final_calendar_cleanup(uuid, uuid, text)` predicate.
+
+Disconnect now marks the owner connection `disconnect_pending`, disables sync,
+marks exact mappings `delete_pending`, and coalesces deterministic
+`connection_cleanup` jobs for mappings and in-flight sources. Repeated requests
+preserve identical job state and sanitized failure metadata. A leased previous
+operation delays cleanup until its lease expiry. Claims permit only cleanup
+work for disconnect-pending connections, serialize cleanup per connection, and
+reject provider IDs that do not equal the deterministic WatchFlow ID.
+
+Successful cleanup removes the exact mapping. The final exact-lease cleanup is
+identified by the new predicate so the server executor can revoke Google access
+before finalization deletes the connection and cascades credentials/jobs.
+Retryable and terminal failures preserve local state. Authorization failures do
+not misreport success or change the connection to ordinary reconnect mode.
+Reauthorization accepts only the same Google subject, keeps sync disabled, and
+resets only unfinished cleanup work.
+
+All four touched functions are SECURITY DEFINER with empty `search_path` and
+explicitly deny `PUBLIC`, `anon`, and `authenticated`. Only `service_role`
+receives their exact signatures. No table grant, RLS policy, ownership rule,
+queue constraint, general service-role table API, or existing migration is
+changed.
+
+## Part 18J-C calendar transport corrections
+
+Migration `202609300001_part_18j_c_credential_rotation.sql` adds the single
+approved service-role operation
+`watchflow_replace_google_calendar_credential(uuid, uuid, bytea, bytea,
+bytea, smallint)`. It updates only the encrypted envelope in
+`calendar_credentials` when the exact connection belongs to the exact owner
+and provider is Google. Ownership/provider mismatch returns false. It does not
+change connection status, `sync_enabled`, account/calendar metadata, mappings,
+jobs, or movies. `PUBLIC`, `anon`, and `authenticated` cannot execute it;
+`service_role` alone can, and no table privilege or RLS policy changes.
+
+Migration `202609300002_part_18j_c_pause_claim_guard.sql` replaces only the
+existing claim RPC body without changing its signature. Pending work is
+eligible only for a connected, enabled connection, while reconnect-required
+jobs retain the existing terminalization path. Paused and disconnect-pending
+jobs remain unclaimed and unchanged, so enabling sync makes their existing
+desired state eligible without a provider mutation during the pause. Claim
+bounds, leases, source validation, encrypted return shape, finalization, and
+privileges remain unchanged.
+
+Migration
+`202609300003_part_18j_c_google_event_id_compatibility.sql` corrects the
+pre-transport deterministic event prefix from `wf` to `a`. Google caller-
+supplied event IDs accept lowercase base32hex (`a-v`, `0-9`), so `w` was not
+valid. The MD5 identity input is unchanged. Any old-prefix mapping created by
+pre-transport tests is translated before real delivery; no Google event could
+have existed because Parts 18J-A/B made no event API calls. The internal helper
+remains denied to every external role, including `service_role`.
+
+Migration `202609300004_part_18j_c_preserve_paused_desired_state.sql` corrects
+the desired-state coalescer discovered during guarded acceptance. An eligible
+scheduled movie now remains an `upsert` with its newest source version while
+sync is paused; pause still prevents claim/provider mutation through migration
+`202609300002`. Resuming therefore exposes the current upsert rather than a
+stale delete. The migration replaces only the internal helper body, re-revokes
+all external execution (including service role), and changes no RLS, table
+grant, claim/finalize signature, or queue constraint.
+
+## Part 18J-B Google OAuth connection state and credential operations
+
+Migration `202609290003_part_18j_b_google_oauth.sql` adds private
+`calendar_oauth_states`. It stores only 32-byte hashes of OAuth state and the
+browser binding, expires within at most 15 minutes, is one-time consumable, has
+RLS enabled, and grants no table access to `PUBLIC`, `anon`, or
+`authenticated`.
+
+Five SECURITY DEFINER operations are explicitly service-role-only: create and
+consume OAuth state, atomically upsert the Google connection plus encrypted
+credential, read that credential for server-side revocation, and disconnect
+the owner's Google connection. They are not generic table APIs. One separate
+authenticated RPC, `watchflow_set_calendar_sync_enabled(boolean)`, derives the
+owner from `auth.uid()` and changes only that owner's Google connection.
+
+The migration does not change Part 18J-A queue/mapping/RLS behavior, does not
+store access tokens, and does not grant direct provider-state writes to
+browser roles. The existing `(user_id, provider)` unique constraint preserves
+one Google connection per owner; reconnect replaces the encrypted refresh
+credential atomically.
+
+## Part 18J-A Google Calendar foundation
+
+Corrective migration
+`202609290002_part_18j_restrict_helper_execution.sql` closes the only defect
+found by guarded watchflow-dev acceptance. Supabase retained explicit/default
+`service_role` EXECUTE privileges on internal Part 18J functions even though
+the foundation migration revoked `PUBLIC`, `anon`, and `authenticated`.
+The correction explicitly revokes `service_role` as well as all browser roles
+from the seven deterministic/enqueue/trigger helpers, then revokes and
+re-grants only the bounded claim and exact finalize RPCs to `service_role`.
+Function owners retain internal SECURITY DEFINER call access. No function body,
+signature, table data, RLS policy, queue state, ownership rule, lease, retry,
+or idempotency behavior changes.
+
+Migration `202609290001_part_18j_calendar_foundation.sql` adds four private
+relations without connecting to Google:
+
+- `calendar_connections` stores one owner-visible Google connection per user,
+  fixed to the primary calendar, with scopes, enablement/status, and sanitized
+  operational timestamps/errors;
+- `calendar_credentials` stores only an encrypted refresh-token envelope
+  (ciphertext, 12-byte nonce, 16-byte authentication tag, and key version);
+- `calendar_event_mappings` maps one opaque, deletion-surviving WatchFlow
+  source key to one deterministic provider event ID; and
+- `calendar_sync_jobs` coalesces one desired `upsert`, `delete`, or
+  `connection_cleanup` operation per connection/source.
+
+All four tables have RLS enabled. Authenticated users receive owner-scoped
+SELECT only on connections, mappings, and jobs; they receive no direct writes.
+`calendar_credentials` has no anon/authenticated policy or table grant.
+Provider state can therefore be changed only through future narrow trusted
+flows, not a browser-supplied owner ID. Existing tables and policies are not
+changed.
+
+Schedule/status changes invoke a private trigger helper that derives the owner,
+creates an opaque deterministic source key, and upserts desired queue state.
+The upsert version includes the absolute scheduled instant, saved IANA
+timezone, title, and runtime. Deletion uses a stable tombstone version. A
+deterministic Google-compatible event ID lets retries converge on the same
+provider event.
+
+Only `service_role` can execute
+`watchflow_claim_calendar_sync_jobs(integer, integer)` and
+`watchflow_finalize_calendar_sync_job(uuid, uuid, text, text, text, text,
+integer, text)`. Claim batches are limited to 25 and leases to 30–300 seconds;
+claims use `FOR UPDATE SKIP LOCKED`, revalidate live desired state, and expose
+the encrypted credential envelope only through this narrow server boundary.
+Finalization requires the exact unexpired lease and source version, reconciles
+the mapping on success, and otherwise applies bounded retry backoff or an
+explicit terminal/auth-required state. No Part 18J migration is applied to
+Production. The Part 18J-A/B migrations are installed on watchflow-dev; the
+three Part 18J-C migrations remain pending guarded development application.
+
+## Part 18I scheduled movie reminders
+
+Migration `202609280001_part_18i_scheduled_reminders.sql` adds two private
+relations. `scheduled_notification_jobs` has one deterministic row per
+`user_movies.id`; it records the schedule version, notification identity,
+absolute scheduled/reminder instants, IANA timezone, offset, bounded attempts,
+lease, availability, terminal result, and audit timestamps.
+`scheduled_notification_deliveries` is the per-schedule-version,
+per-subscription delivery ledger. It has deterministic IDs, a three-attempt
+limit, availability/lease fields, safe HTTP/result status, and terminal audit
+state. Auth-user, movie relationship, job, and subscription foreign keys use
+safe cascade or `SET NULL` behavior.
+
+Migration `202609280002_part_18i_fix_subscription_id_ambiguity.sql` is a
+forward-only correction for the already-installed claim RPC. Its
+`RETURNS TABLE` column `subscription_id` was also a PL/pgSQL output variable,
+which made the original unqualified
+`ON CONFLICT (schedule_key, subscription_id)` target ambiguous at execution.
+The corrective migration gives the existing uniqueness constraint a stable
+name and replaces only that clause with an explicit `ON CONSTRAINT` target.
+It changes no table data, RLS policy, grant boundary, idempotency rule, lease,
+retry, or delivery behavior and reasserts the service-role-only RPC grant.
+
+Both tables have RLS enabled. Authenticated users receive owner-scoped SELECT
+only; they receive no INSERT, UPDATE, or DELETE grant. The existing
+`user_preferences` and `user_movies` ownership policies are unchanged. Trigger
+functions synchronize jobs after schedule/status changes and after reminder
+enabled/offset changes. The schedule key contains `user_movies.id`, the exact
+UTC instant in microseconds, stored timezone, and offset, so rescheduling
+creates a new idempotency version. Existing scheduled rows are backfilled by
+the same helper when the migration runs.
+
+Only `service_role` may execute
+`watchflow_claim_scheduled_reminders(integer, integer)` and
+`watchflow_finalize_scheduled_reminder(uuid, uuid, jsonb)`; `PUBLIC`, `anon`,
+and `authenticated` are explicitly revoked. Claiming is bounded and uses
+`FOR UPDATE SKIP LOCKED`. It rechecks the owner, current scheduled row, exact
+schedule version, future instant, reminder preference, push preference, and
+subscriptions before deterministically inserting the durable notification.
+Finalization accepts only results owned by the exact job lease, applies bounded
+backoff, deletes confirmed 404/410 subscriptions, and writes explicit terminal
+states. No external cron provider or Production application is included.
+
+## Part 18H notification category preferences
+
+Migration `202609260002_part_18h_notification_categories.sql` adds four
+non-null, default-true booleans to the existing private `user_preferences`
+table:
+
+- `notification_movie_status_enabled`;
+- `notification_watch_next_enabled`;
+- `notification_custom_lists_enabled`; and
+- `notification_imports_enabled`.
+
+The migration grants authenticated INSERT/UPDATE only on those columns. The
+existing `user_preferences` ownership policies and RLS remain unchanged and
+continue to require `user_id = auth.uid()`. It adds no table, policy, function,
+trigger, service-role grant, delivery record, worker, scheduler, or email data.
+
+Existing `notifications.metadata` stores the fixed producer category, movie
+title, and optional poster path where applicable; no notification schema change
+is required because metadata is already a bounded JSON object. Category
+preferences gate creation before the durable row and push attempt. Remote
+object inspection confirms all four columns are present on watchflow-dev. No
+direct migration-ledger credential was available, so this is object-level
+installation evidence rather than a migration-history claim. Production was
+not inspected or modified.
+
+## Part 18G notification trigger integration
+
+Part 18G adds no table, column, function, trigger, grant, policy, Auth, or RLS
+change. Existing deterministic notification primary keys and conflict-ignore
+upserts remain the idempotency boundary: only an upsert returning a newly
+created notification row invokes delivery. The database notification remains
+the authoritative event record, and push delivery state is not persisted as a
+second source of truth.
+
+## Part 18F notification delivery
+
+Part 18F adds no table, column, function, grant, policy, Auth, or RLS change.
+The request-driven dispatcher uses the authenticated SSR client to read the
+current owner's existing push preference/subscriptions and to delete only exact
+expired or provider-invalid subscription IDs under the Part 18E policies. No
+delivery, outbox, retry, worker, scheduler, or email table is introduced.
+
+## Part 18E browser push subscriptions
+
+Migration `202609260001_part_18e_push_notification_foundation.sql` adds
+`user_preferences.push_notifications_enabled`, defaulting to false, and the
+private `push_subscriptions` relation:
+
+- `id` UUID primary key;
+- `user_id` Auth owner with cascade deletion;
+- globally unique HTTPS `endpoint`;
+- bounded base64url `p256dh` and `auth_key` values;
+- optional positive `expiration_time` and bounded `user_agent`; and
+- created/updated audit timestamps.
+
+The table has owner-scoped SELECT, INSERT, UPDATE, and DELETE RLS policies. The
+authenticated role receives only the table/column privileges needed under RLS;
+anonymous access is revoked. `watchflow_save_push_subscription(...)` and
+`watchflow_disable_push_notifications()` are security-invoker functions that
+derive the owner from `auth.uid()` and never accept a browser user ID. The first
+atomically saves the subscription and enables the preference; the second
+deletes only the current owner's subscriptions and disables the preference.
+
+This model is storage-only. It adds no delivery/outbox table, schedule, cron,
+email field, weekly-summary job, background worker, or service-role access.
+
+## Part 18D PWA foundation
+
+Part 18D makes no database, migration, grant, policy, Auth, or RLS changes. The
+service worker caches only public static assets and a generic offline shell; it
+does not cache Supabase requests or any response containing private database or
+session data.
+
 ## Scope and source of truth
 
 The deployed Supabase database already contains `profiles`, `movies`, and
@@ -42,7 +301,10 @@ result.
 auth.users
   |-- 1:1 profiles
   |-- 1:many user_movies -- many:1 movies
-  `-- 1:many lists -- 1:many list_movies -- many:1 user_movies
+  |-- 1:many lists -- 1:many list_movies -- many:1 user_movies
+  |-- 1:many notifications
+  |-- 1:many push_subscriptions
+  `-- 1:many scheduled_notification_jobs -- 1:many scheduled_notification_deliveries
 ```
 
 ## Tables
@@ -117,7 +379,7 @@ and references `auth.users(id) on delete cascade`.
 Application fields are `default_movie_status`, `default_priority`,
 `default_library_view`, `date_format`, `time_format`, `show_adult_results`,
 `include_unreleased_movies`, `preferred_language`, `movies_per_page`,
-`email_notifications_enabled`, `schedule_reminders_enabled`,
+`email_notifications_enabled`, `push_notifications_enabled`, `schedule_reminders_enabled`,
 `reminder_offset_minutes`, and `weekly_summary_enabled`. Audit fields are
 `created_at` and trigger-maintained `updated_at`.
 
@@ -144,6 +406,54 @@ member delete operation.
 `watchflow_auth_user_preferences_created` is a preferences-only Auth trigger.
 It supplements, and does not replace, the deployed profile-creation trigger.
 The migration backfills every existing Auth user with `ON CONFLICT DO NOTHING`.
+
+### `notifications`
+
+Purpose: a private, durable in-app feed for trusted WatchFlow system updates.
+Part 18C-1 supports only `type = 'system'`; email delivery, reminder jobs,
+weekly summaries, and an outbox remain absent. Part 18F may synchronously send a
+newly created system row through the owner-scoped Web Push dispatcher.
+
+Each row belongs to one Auth user through `user_id` with account-deletion
+cascade. It stores bounded `title` and `body` presentation text, an optional
+internal-only `action_path`, small object-shaped non-secret `metadata`, optional
+`read_at`, and `created_at`. External and protocol-relative action URLs are
+rejected by the database. Feed and partial unread indexes lead with `user_id`
+and use deterministic `created_at desc, id desc` ordering.
+
+RLS allows authenticated users to select and update only their own rows.
+Authenticated table privileges are limited to SELECT and `read_at` UPDATE;
+there is no user INSERT or DELETE grant. The security-invoker
+`watchflow_mark_notification_read(uuid)` and
+`watchflow_mark_all_notifications_read()` functions derive ownership from
+`auth.uid()`, remain subject to RLS, and are unavailable to `PUBLIC` and
+`anon`.
+
+CSV Import V2 completion is the first trusted producer. After fresh server
+authentication and a successful final import batch, a server-only service
+inserts fixed `system` content for that verified user. It accepts no browser
+owner, title, body, type, or action path. Its deterministic UUID includes the
+verified user ID and per-upload completion UUID; `ON CONFLICT` ignore behavior
+prevents retry duplicates without adding a new browser-accessible database
+function or changing the table's RLS/grants.
+
+Movie status changes also use the same narrow trusted service boundary. The
+authenticated application reads an owner-scoped pre-transition snapshot and
+produces only for Scheduled to Currently Watching, Currently Watching to
+Watched, or entry into Watch Next after the atomic library mutation succeeds.
+The deterministic identifier includes owner, `user_movies` row, event, and the
+pre-transition `updated_at` version, preventing duplicate delivery of one
+transition while allowing a later real status cycle. These producers required
+no schema, grant, policy, or RLS change.
+
+Custom-list additions are another fixed trusted producer. The authenticated
+list adapter compares owner-scoped membership state around the existing atomic
+list RPC and produces only newly inserted memberships. Its deterministic key
+includes the verified owner and server-created `list_movies.id`, preventing
+retry duplicates while allowing a later remove-and-readd cycle to have a new
+identity. List removals, list/list-item reorder, Watch Next priority changes,
+queue reorder, and queue removal do not produce notifications. This integration
+also required no schema, grant, policy, or RLS change.
 
 ### `movies`
 

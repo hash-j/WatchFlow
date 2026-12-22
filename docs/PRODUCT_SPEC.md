@@ -232,8 +232,9 @@ member timezone, and groups scheduled movies into Today, Upcoming, and Past.
 The dashboard summarizes the next queued movie, today's schedule, recently
 added movies, and recently watched movies.
 
-Still out of scope: external calendar synchronization, email reminders,
-payments, social features, and recommendations.
+Google outbound calendar synchronization is implemented later in Part 18J-C.
+Still out of scope: inbound or multi-provider calendar synchronization, email
+reminders, payments, social features, and AI recommendations.
 
 ## Part 10A: Google Sheets CSV import
 
@@ -312,9 +313,10 @@ use the authenticated member's default status and priority. Search passes adult,
 release, and language choices to the server-only TMDB provider.
 
 Notification choices store email, schedule-reminder, reminder-offset, and
-weekly-summary preferences for a future delivery system. WatchFlow does not send
-email, reminders, or summaries in this milestone and the interface states that
-clearly.
+weekly-summary preferences. Part 18I uses the schedule-reminder toggle and
+offset to create one deterministic in-app reminder before a movie's existing
+timezone-aware schedule; enabled push subscriptions also receive best-effort,
+retry-bounded Web Push. WatchFlow does not send email or weekly summaries.
 
 Members can download an on-demand UTF-8 CSV of their movie library or a
 versioned JSON export of their profile, preferences, personal library, private
@@ -334,7 +336,9 @@ boundary. User-owned rows cascade from `auth.users`; shared movies remain.
 
 - Avatar upload is deferred because no reviewed Supabase Storage bucket or
   ownership policies are versioned; profile initials are shown instead.
-- Notification preferences are stored but delivery is not implemented.
+- Email and weekly-summary preferences are stored but those channels are not
+  implemented. Scheduled movie reminders require the Part 18I migration and a
+  separately authenticated server-side executor invocation.
 - Date/time preferences are applied to settings and schedule-oriented displays;
   native HTML date inputs retain their required ISO input representation.
 - The recent-login check uses the trusted Auth `last_sign_in_at` value. A
@@ -342,6 +346,71 @@ boundary. User-owned rows cascade from `auth.users`; shared movies remain.
 - Account deletion depends on the deployed foreign-key cascades already
   documented for user-owned tables and must be exercised with two test accounts
   before production rollout.
+
+## Part 18J-D: background executor activation and calendar disconnect reconciliation
+
+WatchFlow exposes separate strongly authenticated endpoints for scheduled
+reminders and calendar synchronization. A deployment may connect each endpoint
+to an external HTTPS scheduler using the server-only scheduler secret. Calls
+remain bounded and database leases, retries, idempotency, and terminal states
+remain authoritative. Repository implementation documents the external
+contract but does not activate a Production scheduler.
+
+Disconnecting Google Calendar first disables sync and enters cleanup state.
+WatchFlow deletes only its deterministic owned event IDs without enumerating
+the calendar. Credentials and mappings remain until cleanup converges; 404/410
+means the exact event is already absent. The final cleanup revokes Google
+access before local credential deletion. Failure or revoked authorization
+remains visible without claiming success. Reauthorizing the same account may
+finish cleanup but cannot re-enable sync; a different account is rejected.
+
+No email, weekly summary, generic worker, inbound calendar sync, new OAuth
+scope, external Production activation, or operations dashboard is added.
+
+## Part 18J-C: Google Calendar event synchronization
+
+For a connected owner with calendar sync enabled, an eligible scheduled movie
+eventually creates exactly one event in that Google account's primary calendar.
+Rescheduling updates the same deterministic event; leaving scheduled status or
+removing the schedule deletes only the mapped WatchFlow-owned event. Provider
+404 on deletion is treated as already removed. Repeated executor runs and
+retries do not create duplicate events.
+
+The event uses the movie title, exact saved scheduled instant and IANA timezone,
+runtime-derived end time, minimal WatchFlow context, and private source/version
+identity metadata. A paused, disconnect-pending, missing-credential, stale,
+deleted, or otherwise ineligible source causes no new provider mutation.
+Revoked Google authorization asks the user to reconnect. Execution is manual
+through a strongly authenticated internal endpoint for this subpart; no
+external cron or Production activation is included.
+
+## Part 18J-B: Google Calendar connection management
+
+Part 18J-B lets an authenticated owner connect exactly one Google account to
+WatchFlow's primary-calendar integration, see safe connection metadata, pause
+or enable future outbound sync, reconnect, and disconnect. It requests only
+OpenID identity/email plus Google Calendar event access and requires offline
+consent so future background sync can refresh access server-side.
+
+This subpart stores no access token, exposes no refresh credential, and created
+no Google Calendar event. Part 18J-C subsequently adds event create/update/
+delete behavior. Multiple providers, multiple accounts, calendar selection,
+inbound synchronization, and ICS export remain deferred.
+
+## Part 18J-A: calendar integration foundation
+
+Part 18J-A prepares the approved calendar MVP without exposing a user-facing
+integration yet. The eventual product direction is Google Calendar only,
+WatchFlow to Google only, the connected account's primary calendar, and one
+event for each eligible scheduled movie. The foundation defines owner-visible
+connection/status data, isolated encrypted refresh credentials, deterministic
+event mappings, and a retry-safe desired-state synchronization queue.
+
+OAuth connection and revocation, refresh-token encryption/decryption, Google
+API transport, calendar settings, executor activation, and guarded live
+acceptance remain later Part 18J work. Inbound synchronization, ICS export,
+multiple providers/accounts/calendars, email, weekly summaries, and admin
+operations remain explicitly outside this MVP.
 
 ## Part 12: search and library improvements
 

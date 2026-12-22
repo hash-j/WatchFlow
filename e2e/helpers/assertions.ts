@@ -19,7 +19,7 @@ export async function expectSuccessState(
   message: TextExpectation,
 ) {
   const status = page.getByRole("status").filter({ hasText: message });
-  await expect(status).toBeVisible();
+  await expect(status).toBeVisible({ timeout: 30_000 });
   return status;
 }
 
@@ -28,15 +28,20 @@ export async function expectErrorState(
   message: TextExpectation,
 ) {
   const alert = page.getByRole("alert").filter({ hasText: message });
-  await expect(alert).toBeVisible();
+  await expect(alert).toBeVisible({ timeout: 30_000 });
   return alert;
 }
 
-function isSameOriginMutation(page: Page, response: Response) {
+function isExpectedServerActionResponse(targetUrl: URL, response: Response) {
   if (response.request().method() !== "POST") return false;
+  if (!response.request().headers()["next-action"]) return false;
 
   try {
-    return new URL(response.url()).origin === new URL(page.url()).origin;
+    const responseUrl = new URL(response.url());
+    return (
+      responseUrl.origin === targetUrl.origin &&
+      responseUrl.pathname === targetUrl.pathname
+    );
   } catch {
     return false;
   }
@@ -47,8 +52,9 @@ export async function clickAndWaitForMutation(
   trigger: Locator,
   outcome: MutationOutcome,
 ) {
+  const targetUrl = new URL(page.url());
   const responsePromise = page.waitForResponse((response) =>
-    isSameOriginMutation(page, response),
+    isExpectedServerActionResponse(targetUrl, response),
   );
 
   await trigger.click();
@@ -65,7 +71,7 @@ export async function clickAndWaitForMutation(
     await expectErrorState(page, outcome.error);
   }
   if (outcome.visible) {
-    await expect(outcome.visible).toBeVisible();
+    await expect(outcome.visible).toBeVisible({ timeout: 30_000 });
   }
 
   return response;

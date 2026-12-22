@@ -5,6 +5,11 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { logSupabaseError } from "../supabase/error-logging";
 import { createClient } from "../supabase/server";
 import {
+  createMovieStatusTransitionNotification,
+  isMovieStatusNotificationTarget,
+  readOwnedMovieStatusTransitionSnapshots,
+} from "../notifications/supabase-notifications";
+import {
   LibraryAuthorizationError,
   LibraryConstraintError,
   LibraryPersistenceError,
@@ -15,6 +20,7 @@ import type {
   ValidatedMovieManagement,
 } from "./management";
 import type { QueueDirection } from "./queue";
+import type { WatchNextPriority } from "./watch-next-priority";
 import type { AuthenticatedLibrarySession } from "./service";
 
 type SupabaseManagementSession = AuthenticatedLibrarySession & {
@@ -75,15 +81,53 @@ export async function updateAuthenticatedUserMovie(
     return false;
   }
 
+  let personalRating = input.personalRating;
+  let priority = input.priority;
+  let wouldWatchAgain = input.wouldWatchAgain;
+  if (
+    input.preservePersonalRating ||
+    input.preservePriority ||
+    input.preserveWouldWatchAgain
+  ) {
+    const { data: current, error: currentError } = await client
+      .from("user_movies")
+      .select("personal_rating,priority,would_watch_again")
+      .eq("id", libraryId)
+      .eq("user_id", userId)
+      .maybeSingle();
+
+    if (currentError) {
+      throwUserMovieUpdateError(
+        "user_movies hidden metadata preservation lookup failed",
+        currentError,
+      );
+    }
+    if (!current) return false;
+
+    if (input.preservePersonalRating) {
+      personalRating =
+        typeof current.personal_rating === "number"
+          ? current.personal_rating
+          : null;
+    }
+    if (input.preservePriority) {
+      priority =
+        typeof current.priority === "number" ? current.priority : 0;
+    }
+    if (input.preserveWouldWatchAgain) {
+      wouldWatchAgain = current.would_watch_again === true;
+    }
+  }
+
   const { data, error } = await client.rpc(
     "watchflow_update_library_movie_v2",
     {
       p_library_id: libraryId,
       p_status: input.status,
-      p_personal_rating: input.personalRating,
+      p_personal_rating: personalRating,
       p_review: input.review,
-      p_priority: input.priority,
-      p_would_watch_again: input.wouldWatchAgain,
+      p_priority: priority,
+      p_would_watch_again: wouldWatchAgain,
       p_watched_at: input.watchedAt,
       p_watched_at_provided: input.watchedAtProvided,
       p_scheduled_for: input.scheduledFor,
@@ -111,7 +155,39 @@ async function updateMovie(
   input: ValidatedMovieManagement,
 ) {
   const { client, userId } = getSessionClient(session);
-  return updateAuthenticatedUserMovie(client, userId, libraryId, input);
+  let snapshot = null;
+  if (isMovieStatusNotificationTarget(input.status)) {
+    try {
+      [snapshot] = await readOwnedMovieStatusTransitionSnapshots(
+        client,
+        userId,
+        [libraryId],
+      );
+    } catch {
+      // Notification production is best-effort and must not block the movie update.
+    }
+  }
+
+  const updated = await updateAuthenticatedUserMovie(
+    client,
+    userId,
+    libraryId,
+    input,
+  );
+
+  if (updated && snapshot) {
+    try {
+      await createMovieStatusTransitionNotification({
+        verifiedUserId: userId,
+        snapshot,
+        nextStatus: input.status,
+      });
+    } catch {
+      // The owned status mutation succeeded; producer failures stay non-fatal.
+    }
+  }
+
+  return updated;
 }
 
 async function moveQueueMovie(
@@ -157,7 +233,7 @@ async function moveQueueMovie(
 
 export async function scheduleAuthenticatedUserMovie(
   client: SupabaseClient,
-  userId: string,
+  _userId: string,
   libraryId: string,
   input: {
     scheduledFor: string;
@@ -165,21 +241,6 @@ export async function scheduleAuthenticatedUserMovie(
     scheduleNote: string | null;
   },
 ) {
-  const { data: current, error: lookupError } = await client
-    .from("user_movies")
-    .select("id, movie_id")
-    .eq("id", libraryId)
-    .eq("user_id", userId)
-    .maybeSingle();
-
-  if (lookupError) {
-    throwUserMovieUpdateError("scheduled movie ownership lookup failed", lookupError);
-  }
-
-  if (!current) {
-    return null;
-  }
-
   const { data, error } = await client.rpc("watchflow_schedule_movie", {
     p_library_id: libraryId,
     p_scheduled_for: input.scheduledFor,
@@ -218,13 +279,51 @@ export async function scheduleAuthenticatedUserMovie(
     return null;
   }
 
-  return {
-    movieId:
-      typeof current.movie_id === "string" ||
-      typeof current.movie_id === "number"
-        ? String(current.movie_id)
-        : "",
-  };
+  return { movieId: "" };
+}
+
+async function setWatchNextPriority(
+  session: AuthenticatedLibrarySession,
+  libraryId: string,
+  priority: WatchNextPriority,
+) {
+  const { client } = getSessionClient(session);
+  const { data, error } = await client.rpc(
+    "watchflow_set_watch_next_priority",
+    {
+      p_user_movie_id: libraryId,
+      p_priority: priority,
+    },
+  );
+
+  if (error) {
+    logSupabaseError("watch_next priority update failed", error);
+
+    if (error.code === "PGRST202" || error.code === "42883") {
+      throw new LibrarySchemaError(
+        "Watch Next priorities are not configured yet. Apply the Part 18B migration.",
+      );
+    }
+
+    if (error.code === "42501") {
+      throw new LibraryAuthorizationError();
+    }
+
+    if (typeof error.code === "string" && error.code.startsWith("23")) {
+      throw new LibraryConstraintError();
+    }
+
+    throw new LibraryPersistenceError(
+      "The Watch Next priority could not be updated. Please try again.",
+    );
+  }
+
+  return (
+    typeof data === "object" &&
+    data !== null &&
+    "success" in data &&
+    data.success === true
+  );
 }
 
 async function scheduleMovie(
@@ -245,6 +344,7 @@ export function createSupabaseManagementDependencies(): MovieManagementDependenc
     authenticate,
     updateMovie,
     moveQueueMovie,
+    setWatchNextPriority,
     scheduleMovie,
   };
 }

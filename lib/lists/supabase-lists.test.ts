@@ -1,15 +1,19 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { createClientMock, logSupabaseErrorMock } = vi.hoisted(() => ({
+const { createClientMock, logSupabaseErrorMock, createNotificationMock } = vi.hoisted(() => ({
   createClientMock: vi.fn(),
   logSupabaseErrorMock: vi.fn(),
+  createNotificationMock: vi.fn(),
 }));
 
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/supabase/server", () => ({ createClient: createClientMock }));
 vi.mock("@/lib/supabase/error-logging", () => ({
   logSupabaseError: logSupabaseErrorMock,
+}));
+vi.mock("@/lib/notifications/supabase-notifications", () => ({
+  createCustomListMovieAddedNotification: createNotificationMock,
 }));
 
 import {
@@ -29,10 +33,12 @@ import {
   authenticateLists,
   createOwnedCustomList,
   deleteOwnedCustomList,
+  moveOwnedCustomList,
   moveOwnedListItem,
   removeOwnedListMovie,
   setOwnedMovieListMemberships,
   updateOwnedCustomList,
+  getOwnedListChoices,
 } from "./supabase-lists";
 
 const userId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
@@ -91,7 +97,12 @@ function queryBuilder(
 }
 
 function authenticatedClient(overrides: Record<string, unknown> = {}) {
+  const ordering = { select: vi.fn(), eq: vi.fn(), in: vi.fn((_key: string, ids: string[]) => Promise.resolve({
+    data: ids.map(id => ({ id, movies: { title: id === secondUserMovieId ? "Alpha" : "Beta", release_year: null, release_date: null } })), error: null,
+  })) };
+  ordering.select.mockReturnValue(ordering); ordering.eq.mockReturnValue(ordering);
   return {
+    from: vi.fn(() => ordering),
     auth: {
       getUser: vi.fn().mockResolvedValue({
         data: { user: { id: userId, email: "member@example.com" } },
@@ -102,8 +113,37 @@ function authenticatedClient(overrides: Record<string, unknown> = {}) {
   } as unknown as SupabaseClient;
 }
 
+function membershipQueryBuilder(result: QueryResult) {
+  let inCalls = 0;
+  const builder = {
+    select: vi.fn(),
+    in: vi.fn(),
+  };
+  builder.select.mockReturnValue(builder);
+  builder.in.mockImplementation(() => {
+    inCalls += 1;
+    return inCalls === 1 ? builder : Promise.resolve(result);
+  });
+  return builder;
+}
+
+function ownerQueryBuilder(result: QueryResult) {
+  const builder = {
+    select: vi.fn(),
+    eq: vi.fn(),
+    in: vi.fn().mockResolvedValue(result),
+  };
+  builder.select.mockReturnValue(builder);
+  builder.eq.mockReturnValue(builder);
+  return builder;
+}
+
 beforeEach(() => {
   vi.clearAllMocks();
+  createNotificationMock.mockResolvedValue({
+    id: "notification-id",
+    created: true,
+  });
 });
 
 describe("custom-list authentication and owner filters", () => {
@@ -262,6 +302,123 @@ describe("custom-list authentication and owner filters", () => {
 });
 
 describe("custom-list RPC boundaries", () => {
+  it("sorts one bounded append batch by year/title/ID and scopes metadata reads to the owner", async () => {
+    const read = ownerQueryBuilder({ data: [
+      { id: userMovieId, movies: { title: "New", release_year: 2020 } },
+      { id: secondUserMovieId, movies: { title: "Old", release_year: 1980 } },
+    ], error: null });
+    const rpc = vi.fn().mockResolvedValue({ data: { ...rpcResult, added_count: 1, skipped_count: 1 }, error: null });
+    createClientMock.mockResolvedValue(authenticatedClient({ from: vi.fn(() => read), rpc }));
+    const result = await addOwnedMoviesToList({ listId, userMovieIds: [userMovieId, secondUserMovieId] });
+    expect(read.eq).toHaveBeenCalledWith("user_id", userId);
+    expect(read.in).toHaveBeenCalledWith("id", [userMovieId, secondUserMovieId]);
+    expect(rpc).toHaveBeenCalledExactlyOnceWith("watchflow_add_movies_to_list", { p_list_id: listId, p_user_movie_ids: [secondUserMovieId, userMovieId] });
+    expect(result).toMatchObject({ success: true, added: 1, skipped: 1 });
+  });
+  it("rejects missing/cross-user library selections before any mutation", async () => {
+    const rpc = vi.fn();
+    createClientMock.mockResolvedValue(authenticatedClient({ from: vi.fn(() => ownerQueryBuilder({ data: [], error: null })), rpc }));
+    await expect(addOwnedMoviesToList({ listId, userMovieIds: [userMovieId] })).rejects.toBeInstanceOf(ListsNotFoundError);
+    expect(rpc).not.toHaveBeenCalled();
+  });
+  it("rejects zero/duplicate/oversized selections before opening an authenticated mutation", async () => {
+    for (const ids of [[], [userMovieId, userMovieId], Array.from({ length: 101 }, () => userMovieId)]) {
+      await expect(addOwnedMoviesToList({ listId, userMovieIds: ids })).rejects.toBeInstanceOf(ListsValidationError);
+    }
+    expect(createClientMock).not.toHaveBeenCalled();
+  });
+  it.each(["not_found", "selection_changed"])("keeps a failed atomic RPC result (%s) non-successful", async reason => {
+    const rpc = vi.fn().mockResolvedValue({ data: { ...rpcResult, success: false, reason, added_count: 0 }, error: null });
+    createClientMock.mockResolvedValue(authenticatedClient({ rpc }));
+    expect(await addOwnedMoviesToList({ listId, userMovieIds: [userMovieId] })).toMatchObject({ success: false, reason, added: 0 });
+    expect(createNotificationMock).not.toHaveBeenCalled();
+  });
+  it("lists only the authenticated owner's bounded custom-list choices", async () => {
+    const query = { select: vi.fn(), eq: vi.fn(), order: vi.fn(), limit: vi.fn().mockResolvedValue({ data: [{ id: listId, name: "Mine" }], error: null }) };
+    query.select.mockReturnValue(query); query.eq.mockReturnValue(query); query.order.mockReturnValue(query);
+    createClientMock.mockResolvedValue(authenticatedClient({ from: vi.fn(() => query) }));
+    expect(await getOwnedListChoices()).toEqual([{ id: listId, name: "Mine" }]);
+    expect(query.eq).toHaveBeenCalledWith("user_id", userId); expect(query.limit).toHaveBeenCalledWith(500);
+  });
+  it("creates a trusted notification only for a newly added owned membership", async () => {
+    const preMemberships = membershipQueryBuilder({ data: [], error: null });
+    const postMemberships = membershipQueryBuilder({
+      data: [{
+        id: listMovieId,
+        list_id: listId,
+        user_movie_id: userMovieId,
+      }],
+      error: null,
+    });
+    let membershipReads = 0;
+    const from = vi.fn((table: string) => {
+      if (table === "lists") {
+        return ownerQueryBuilder({
+          data: [{ id: listId, name: "Weekend Movies" }],
+          error: null,
+        });
+      }
+      if (table === "user_movies") {
+        return ownerQueryBuilder({
+          data: [{ id: userMovieId, movies: { title: "Arrival" } }],
+          error: null,
+        });
+      }
+      membershipReads += 1;
+      return membershipReads === 1 ? preMemberships : postMemberships;
+    });
+    const rpc = vi.fn().mockResolvedValue({
+      data: { ...rpcResult, requested: 1, matched: 1, added_count: 1 },
+      error: null,
+    });
+    createClientMock.mockResolvedValue(authenticatedClient({ from, rpc }));
+
+    await addOwnedMoviesToList({ listId, userMovieIds: [userMovieId] });
+
+    expect(createNotificationMock).toHaveBeenCalledWith({
+      verifiedUserId: userId,
+      listId,
+      listMovieId,
+      userMovieId,
+      listName: "Weekend Movies",
+      movieTitle: "Arrival",
+      moviePosterPath: null,
+    });
+  });
+
+  it("does not notify an existing membership or non-add mutations", async () => {
+    const existingMemberships = membershipQueryBuilder({
+      data: [{ list_id: listId, user_movie_id: userMovieId }],
+      error: null,
+    });
+    const from = vi.fn((table: string) => {
+      if (table === "lists") {
+        return ownerQueryBuilder({
+          data: [{ id: listId, name: "Weekend Movies" }],
+          error: null,
+        });
+      }
+      if (table === "user_movies") {
+        return ownerQueryBuilder({
+          data: [{ id: userMovieId, movies: { title: "Arrival" } }],
+          error: null,
+        });
+      }
+      return existingMemberships;
+    });
+    const rpc = vi.fn().mockResolvedValue({
+      data: { ...rpcResult, added_count: 0, skipped_count: 1 },
+      error: null,
+    });
+    createClientMock.mockResolvedValue(authenticatedClient({ from, rpc }));
+
+    await addOwnedMoviesToList({ listId, userMovieIds: [userMovieId] });
+    await moveOwnedListItem(listMovieId, "up");
+    await removeOwnedListMovie(listMovieId);
+
+    expect(createNotificationMock).not.toHaveBeenCalled();
+  });
+
   it("submits list, membership, and user_movies IDs under their exact RPC parameter names", async () => {
     const rpc = vi.fn().mockResolvedValue({ data: rpcResult, error: null });
     createClientMock.mockResolvedValue(authenticatedClient({ rpc }));
@@ -270,6 +427,7 @@ describe("custom-list RPC boundaries", () => {
       listId,
       userMovieIds: [secondUserMovieId, userMovieId],
     });
+    await moveOwnedCustomList(listId, "up");
     await moveOwnedListItem(listMovieId, "down");
     await removeOwnedListMovie(listMovieId);
     await setOwnedMovieListMemberships(userMovieId, [listId]);
@@ -278,17 +436,21 @@ describe("custom-list RPC boundaries", () => {
       p_list_id: listId,
       p_user_movie_ids: [secondUserMovieId, userMovieId],
     });
-    expect(rpc).toHaveBeenNthCalledWith(2, "watchflow_move_list_item", {
+    expect(rpc).toHaveBeenNthCalledWith(2, "watchflow_move_custom_list", {
+      p_list_id: listId,
+      p_direction: "up",
+    });
+    expect(rpc).toHaveBeenNthCalledWith(3, "watchflow_move_list_item", {
       p_list_movie_id: listMovieId,
       p_direction: "down",
     });
     expect(rpc).toHaveBeenNthCalledWith(
-      3,
+      4,
       "watchflow_remove_movie_from_list",
       { p_list_movie_id: listMovieId },
     );
     expect(rpc).toHaveBeenNthCalledWith(
-      4,
+      5,
       "watchflow_set_movie_list_memberships",
       {
         p_user_movie_id: userMovieId,

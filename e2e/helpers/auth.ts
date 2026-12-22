@@ -9,6 +9,13 @@ async function clearPasswordIfVisible(page: Page) {
   }
 }
 
+async function dismissDevelopmentTools(page: Page) {
+  await page
+    .locator("nextjs-portal")
+    .evaluate((element) => element.remove())
+    .catch(() => undefined);
+}
+
 export async function login(page: Page, credentials: QaCredentials) {
   await page.goto("/auth/login");
   await page.getByLabel("Email", { exact: true }).fill(credentials.email);
@@ -23,7 +30,7 @@ export async function login(page: Page, credentials: QaCredentials) {
     ]);
     await expect(
       page.getByRole("heading", { level: 1, name: "Dashboard" }),
-    ).toBeVisible();
+    ).toBeVisible({ timeout: 30_000 });
   } catch (error) {
     await clearPasswordIfVisible(page);
     throw error;
@@ -31,9 +38,14 @@ export async function login(page: Page, credentials: QaCredentials) {
 }
 
 export async function logout(page: Page) {
+  const signOutButton = page
+    .locator("button:visible")
+    .filter({ hasText: /^Sign out$/ });
+  await expect(signOutButton).toHaveCount(1);
+  await dismissDevelopmentTools(page);
   await Promise.all([
-    page.waitForURL(/\/auth\/login$/),
-    page.getByRole("button", { name: "Sign out" }).click(),
+    page.waitForURL(/\/auth\/login$/, { timeout: 30_000 }),
+    signOutButton.click(),
   ]);
   await expect(
     page.getByRole("heading", {

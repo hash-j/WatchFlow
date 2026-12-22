@@ -7,6 +7,10 @@ import {
 import { isDatabaseIdentifier } from "./mapping";
 import type { QueueDirection } from "./queue";
 import {
+  isWatchNextPriority,
+  type WatchNextPriority,
+} from "./watch-next-priority";
+import {
   isValidDateInput,
   isValidTimeZone,
   zonedDateTimeToIso,
@@ -41,6 +45,9 @@ export type ValidatedMovieManagement = {
   scheduledFor: string | null;
   timezone: string | null;
   scheduleNote: string | null;
+  preservePersonalRating: boolean;
+  preservePriority: boolean;
+  preserveWouldWatchAgain: boolean;
 };
 
 export type ScheduleInput = {
@@ -61,6 +68,11 @@ export interface MovieManagementDependencies {
     session: AuthenticatedLibrarySession,
     libraryId: string,
     direction: QueueDirection,
+  ): Promise<boolean>;
+  setWatchNextPriority(
+    session: AuthenticatedLibrarySession,
+    libraryId: string,
+    priority: WatchNextPriority,
   ): Promise<boolean>;
   scheduleMovie(
     session: AuthenticatedLibrarySession,
@@ -125,15 +137,13 @@ export function validatePersonalRating(value: unknown) {
   return rating;
 }
 
-function validatePriority(value: unknown) {
+export function validateWatchNextPriority(value: unknown): WatchNextPriority {
   const input = asTrimmedString(value);
   const priority = Number(input);
 
   if (
     !input ||
-    !Number.isSafeInteger(priority) ||
-    priority < 0 ||
-    priority > 5
+    !isWatchNextPriority(priority)
   ) {
     throw new LibraryValidationError("Priority must be a whole number from 0 to 5.");
   }
@@ -242,18 +252,28 @@ export function validateMovieManagementInput(
     status === "scheduled" ? validateScheduleInput(input) : null;
   const watchedAtProvided =
     status === "watched" && input.watchedDateProvided === true;
+  const ratingIsVisible = status === "watched";
+  const priorityIsVisible = status === "watch_next";
+  const watchAgainIsVisible = status === "watched";
 
   return {
     status,
-    personalRating: validatePersonalRating(input.personalRating),
+    personalRating: ratingIsVisible
+      ? validatePersonalRating(input.personalRating)
+      : null,
     review: validateOptionalText(input.review, MAX_REVIEW_LENGTH, "Review"),
-    priority: validatePriority(input.priority),
-    wouldWatchAgain: validateWouldWatchAgain(input.wouldWatchAgain),
+    priority: priorityIsVisible ? validateWatchNextPriority(input.priority) : 0,
+    wouldWatchAgain: watchAgainIsVisible
+      ? validateWouldWatchAgain(input.wouldWatchAgain)
+      : false,
     watchedAt: watchedAtProvided ? validateWatchedAt(input.watchedDate) : null,
     watchedAtProvided,
     scheduledFor: schedule?.scheduledFor ?? null,
     timezone: schedule?.timezone ?? null,
     scheduleNote: schedule?.scheduleNote ?? null,
+    preservePersonalRating: !ratingIsVisible,
+    preservePriority: !priorityIsVisible,
+    preserveWouldWatchAgain: !watchAgainIsVisible,
   };
 }
 
@@ -284,6 +304,20 @@ export async function moveLibraryQueueMovie(
   }
 
   return dependencies.moveQueueMovie(session, libraryId, direction);
+}
+
+export async function setLibraryWatchNextPriority(
+  libraryId: string,
+  priority: unknown,
+  dependencies: MovieManagementDependencies,
+) {
+  const session = await requireSession(dependencies);
+  validateLibraryId(libraryId);
+  return dependencies.setWatchNextPriority(
+    session,
+    libraryId,
+    validateWatchNextPriority(priority),
+  );
 }
 
 export async function scheduleLibraryMovie(

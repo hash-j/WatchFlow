@@ -3,7 +3,11 @@ import "server-only";
 import type { SupabaseClient, User } from "@supabase/supabase-js";
 
 import { logSupabaseError } from "@/lib/supabase/error-logging";
+import { getAuthContext } from "@/lib/supabase/auth";
+import { createCustomListMovieAddedNotification, createCustomListMoviesAddedNotifications } from "@/lib/notifications/supabase-notifications";
 import { createClient } from "@/lib/supabase/server";
+import { compareListMovies } from "./sorting";
+import { addMoviesToListSchema } from "./validation";
 
 import {
   ListsAuthenticationError,
@@ -120,19 +124,26 @@ export async function authenticateLists(): Promise<AuthenticatedListsSession> {
   return { client, user };
 }
 
+async function authenticateListsRequest() {
+  const { client, user } = await getAuthContext();
+  return { client, user };
+}
+
 async function readOwnedList(
   client: SupabaseClient,
   userId: string,
   listId: string,
+  includeArtwork = false,
 ): Promise<CustomList | null> {
   const { data, error } = await client
     .from("lists")
-    .select("id, name, description, visibility, created_at, updated_at")
+    .select(includeArtwork ? "id, name, description, visibility, created_at, updated_at, thumbnail_path" : "id, name, description, visibility, created_at, updated_at")
     .eq("id", listId)
     .eq("user_id", userId)
     .maybeSingle();
 
   if (error) {
+    if (includeArtwork && ["42703", "PGRST204"].includes(error.code ?? "")) return readOwnedList(client, userId, listId, false);
     throwListsError(
       "owned custom list query failed",
       error,
@@ -140,11 +151,13 @@ async function readOwnedList(
     );
   }
 
-  return data ? mapCustomList(data) : null;
+  if (!data) return null;
+  const list = mapCustomList(data);
+  return includeArtwork ? { ...list, thumbnailPath: text((data as unknown as UnknownRecord).thumbnail_path) } : list;
 }
 
 export async function getCustomListSummaries() {
-  const { client } = await authenticateLists();
+  const { client, user } = await authenticateListsRequest();
   const { data, error } = await client.rpc("watchflow_list_summaries");
 
   if (error) {
@@ -155,7 +168,22 @@ export async function getCustomListSummaries() {
     );
   }
 
-  return mapCustomListSummaries(data);
+  const lists = mapCustomListSummaries(data);
+  if (!lists.length) return lists;
+  // One metadata query for the gallery, not one database/signed-URL request per card.
+  const { data: artwork, error: artworkError } = await client.from("lists").select("id, thumbnail_path")
+    .eq("user_id", user.id).order("sort_position", { ascending: true }).order("id", { ascending: true }).range(0, lists.length - 1);
+  if (artworkError && !["42703", "PGRST204"].includes(artworkError.code)) throwListsError("list thumbnails query failed", artworkError);
+  const paths = new Map((artwork ?? []).map(row => [row.id, row.thumbnail_path]));
+  return lists.map(list => ({ ...list, thumbnailPath: typeof paths.get(list.id) === "string" ? paths.get(list.id) as string : null }));
+}
+
+export async function getOwnedListChoices() {
+  const { client, user } = await authenticateLists();
+  const { data, error } = await client.from("lists").select("id, name")
+    .eq("user_id", user.id).order("name", { ascending: true }).limit(500);
+  if (error) throwListsError("custom list choices query failed", error);
+  return (data ?? []).map(row => ({ id: String(row.id), name: String(row.name) }));
 }
 
 async function readOwnedListMovies(
@@ -260,8 +288,8 @@ export async function getCustomListDetail(
   picker: ListPickerState,
   includeCandidates: boolean,
 ): Promise<ListDetailData | null> {
-  const { client, user } = await authenticateLists();
-  const list = await readOwnedList(client, user.id, listId);
+  const { client, user } = await authenticateListsRequest();
+  const list = await readOwnedList(client, user.id, listId, true);
 
   if (!list) {
     return null;
@@ -286,7 +314,7 @@ export async function getCustomListDetail(
 export async function getMovieListMemberships(
   userMovieId: string,
 ): Promise<ListMembership[] | null> {
-  const { client, user } = await authenticateLists();
+  const { client, user } = await authenticateListsRequest();
   const { data: ownedMovie, error: ownedMovieError } = await client
     .from("user_movies")
     .select("id")
@@ -454,7 +482,17 @@ async function callListRpc(
   rpcName: string,
   parameters: Record<string, unknown>,
 ): Promise<ListMutationResult> {
-  const { client } = await authenticateLists();
+  const session = await authenticateLists();
+  return callAuthenticatedListRpc(session, operation, rpcName, parameters);
+}
+
+async function callAuthenticatedListRpc(
+  session: AuthenticatedListsSession,
+  operation: string,
+  rpcName: string,
+  parameters: Record<string, unknown>,
+): Promise<ListMutationResult> {
+  const { client } = session;
   const { data, error } = await client.rpc(rpcName, parameters);
 
   if (error) {
@@ -464,15 +502,190 @@ async function callListRpc(
   return mapListMutationResult(data);
 }
 
-export function addOwnedMoviesToList(input: AddMoviesToListInput) {
-  return callListRpc(
+type ListAdditionCandidate = {
+  listId: string;
+  userMovieId: string;
+  listName: string;
+  movieTitle: string;
+  moviePosterPath: string | null;
+};
+
+async function readNewListAdditionCandidates(
+  session: AuthenticatedListsSession,
+  listIds: string[],
+  userMovieIds: string[],
+): Promise<ListAdditionCandidate[]> {
+  if (listIds.length === 0 || userMovieIds.length === 0) return [];
+  const { client, user } = session;
+  const [listsResult, moviesResult, membershipsResult] = await Promise.all([
+    client
+      .from("lists")
+      .select("id, name")
+      .eq("user_id", user.id)
+      .in("id", listIds),
+    client
+      .from("user_movies")
+      .select("id, movies!inner(title, poster_path)")
+      .eq("user_id", user.id)
+      .in("id", userMovieIds),
+    client
+      .from("list_movies")
+      .select("list_id, user_movie_id")
+      .in("list_id", listIds)
+      .in("user_movie_id", userMovieIds),
+  ]);
+
+  const error = listsResult.error ?? moviesResult.error ?? membershipsResult.error;
+  if (error) {
+    logSupabaseError("custom list notification snapshot read failed", error);
+    return [];
+  }
+
+  const listNames = new Map(
+    (listsResult.data ?? []).flatMap((row) =>
+      typeof row.id === "string" && typeof row.name === "string"
+        ? [[row.id, row.name] as const]
+        : [],
+    ),
+  );
+  const movieDetails = new Map(
+    (moviesResult.data ?? []).flatMap((row) => {
+      const movie = Array.isArray(row.movies) ? row.movies[0] : row.movies;
+      return typeof row.id === "string" && movie && typeof movie.title === "string"
+        ? [[row.id, {
+            title: movie.title,
+            posterPath:
+              typeof movie.poster_path === "string" ? movie.poster_path : null,
+          }] as const]
+        : [];
+    }),
+  );
+  const existing = new Set(
+    (membershipsResult.data ?? []).flatMap((row) =>
+      typeof row.list_id === "string" && typeof row.user_movie_id === "string"
+        ? [`${row.list_id}:${row.user_movie_id}`]
+        : [],
+    ),
+  );
+
+  return listIds.flatMap((listId) =>
+    userMovieIds.flatMap((userMovieId) => {
+      const listName = listNames.get(listId);
+      const movie = movieDetails.get(userMovieId);
+      return listName && movie && !existing.has(`${listId}:${userMovieId}`)
+        ? [{
+            listId,
+            userMovieId,
+            listName,
+            movieTitle: movie.title,
+            moviePosterPath: movie.posterPath,
+          }]
+        : [];
+    }),
+  );
+}
+
+async function produceListAdditionNotifications(
+  session: AuthenticatedListsSession,
+  candidates: ListAdditionCandidate[],
+  batch = false,
+) {
+  if (candidates.length === 0) return;
+  const { client, user } = session;
+  const listIds = [...new Set(candidates.map(({ listId }) => listId))];
+  const userMovieIds = [
+    ...new Set(candidates.map(({ userMovieId }) => userMovieId)),
+  ];
+  const { data, error } = await client
+    .from("list_movies")
+    .select("id, list_id, user_movie_id")
+    .in("list_id", listIds)
+    .in("user_movie_id", userMovieIds);
+
+  if (error) {
+    logSupabaseError("custom list notification membership read failed", error);
+    return;
+  }
+
+  const candidateByMembership = new Map(
+    candidates.map((candidate) => [
+      `${candidate.listId}:${candidate.userMovieId}`,
+      candidate,
+    ]),
+  );
+  const inputs =
+    (data ?? []).flatMap((row) => {
+      if (
+        typeof row.id !== "string" ||
+        typeof row.list_id !== "string" ||
+        typeof row.user_movie_id !== "string"
+      ) {
+        return [];
+      }
+      const candidate = candidateByMembership.get(
+        `${row.list_id}:${row.user_movie_id}`,
+      );
+      return candidate
+        ? [
+            {
+              verifiedUserId: user.id,
+              listId: candidate.listId,
+              listMovieId: row.id,
+              userMovieId: candidate.userMovieId,
+              listName: candidate.listName,
+              movieTitle: candidate.movieTitle,
+              moviePosterPath: candidate.moviePosterPath,
+            },
+          ]
+        : [];
+    });
+  if (batch && inputs.length > 1) await createCustomListMoviesAddedNotifications(inputs);
+  else await Promise.allSettled(inputs.map(input => createCustomListMovieAddedNotification(input)));
+}
+
+export async function addOwnedMoviesToList(input: AddMoviesToListInput) {
+  if (!addMoviesToListSchema.safeParse(input).success) throw new ListsValidationError();
+  const session = await authenticateLists();
+  const { data: movies, error: movieError } = await session.client.from("user_movies")
+    .select("id, movies!inner(title, release_year, release_date)").eq("user_id", session.user.id).in("id", input.userMovieIds);
+  if (movieError) throwListsError("custom list append ordering read failed", movieError);
+  if (!movies || movies.length !== input.userMovieIds.length || new Set(movies.map(row => row.id)).size !== movies.length ||
+    movies.some(row => !input.userMovieIds.includes(row.id))) {
+    throw new ListsNotFoundError("Some selected movies are no longer in your library. No movies were added.");
+  }
+  const ordered = movies.map(row => {
+    const movie = Array.isArray(row.movies) ? row.movies[0] : row.movies;
+    if (!movie || typeof movie.title !== "string") throw new ListsPersistenceError();
+    return { id: row.id, title: movie.title, releaseYear: typeof movie.release_year === "number" ? movie.release_year : null,
+      releaseDate: typeof movie.release_date === "string" ? movie.release_date : null };
+  }).sort((a, b) => compareListMovies(a, b));
+  let candidates: ListAdditionCandidate[] = [];
+  try {
+    candidates = await readNewListAdditionCandidates(
+      session,
+      [input.listId],
+      input.userMovieIds,
+    );
+  } catch {
+    // Notification production is best-effort and must not block list membership.
+  }
+  const result = await callAuthenticatedListRpc(
+    session,
     "custom list batch append failed",
     "watchflow_add_movies_to_list",
     {
       p_list_id: input.listId,
-      p_user_movie_ids: input.userMovieIds,
+      p_user_movie_ids: ordered.map(movie => movie.id),
     },
   );
+  if (result.success && result.added > 0) {
+    try {
+      await produceListAdditionNotifications(session, candidates, true);
+    } catch {
+      // The membership mutation succeeded; producer failures stay non-fatal.
+    }
+  }
+  return result;
 }
 
 export function moveOwnedListItem(
@@ -489,6 +702,20 @@ export function moveOwnedListItem(
   );
 }
 
+export function moveOwnedCustomList(
+  listId: string,
+  direction: "up" | "down",
+) {
+  return callListRpc(
+    "custom list card movement failed",
+    "watchflow_move_custom_list",
+    {
+      p_list_id: listId,
+      p_direction: direction,
+    },
+  );
+}
+
 export function removeOwnedListMovie(listMovieId: string) {
   return callListRpc(
     "custom list movie removal failed",
@@ -497,11 +724,23 @@ export function removeOwnedListMovie(listMovieId: string) {
   );
 }
 
-export function setOwnedMovieListMemberships(
+export async function setOwnedMovieListMemberships(
   userMovieId: string,
   listIds: string[],
 ) {
-  return callListRpc(
+  const session = await authenticateLists();
+  let candidates: ListAdditionCandidate[] = [];
+  try {
+    candidates = await readNewListAdditionCandidates(
+      session,
+      listIds,
+      [userMovieId],
+    );
+  } catch {
+    // Notification production is best-effort and must not block list membership.
+  }
+  const result = await callAuthenticatedListRpc(
+    session,
     "movie custom-list membership update failed",
     "watchflow_set_movie_list_memberships",
     {
@@ -509,4 +748,12 @@ export function setOwnedMovieListMemberships(
       p_list_ids: listIds,
     },
   );
+  if (result.success && result.added > 0) {
+    try {
+      await produceListAdditionNotifications(session, candidates);
+    } catch {
+      // The membership mutation succeeded; producer failures stay non-fatal.
+    }
+  }
+  return result;
 }

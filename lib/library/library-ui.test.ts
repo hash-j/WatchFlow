@@ -166,10 +166,10 @@ describe("Part 12 library UI contracts", () => {
     const settings = source("components/settings/preferences-form.tsx");
     const lists = source("components/lists/add-movies-dialog.tsx");
 
-    expect(management).toContain("SELECTABLE_LIBRARY_MOVIE_STATUSES");
-    expect(management).toContain("isLegacyLibraryMovieStatus(item.status)");
+    expect(management).toContain("MOVIE_MANAGEMENT_SELECTABLE_STATUSES");
+    expect(management).toContain("isMovieManagementSelectableStatus(item.status)");
     expect(management).toContain('<option value={item.status} hidden>');
-    expect(management).toContain('status === "watched"');
+    expect(management).toContain("getMovieManagementFieldVisibility(status)");
     expect(management).toContain('name="watchedDate"');
     expect(management).toContain("getWatchedDateInput(item.watchedAt)");
     expect(management).toContain("key={formVersion}");
@@ -192,7 +192,8 @@ describe("Part 12 library UI contracts", () => {
     const linkEnd = card.indexOf("</Link>");
     const actions = card.indexOf("<LibraryItemActions");
 
-    expect(favourite).toContain("aria-pressed={favourite}");
+    expect(favourite).toContain("aria-pressed={confirmedFavourite}");
+    expect(favourite).toContain("state.favourite ?? favourite");
     expect(favourite).toContain("Add ${title} to favourites");
     expect(favourite).toContain("Remove ${title} from favourites");
     expect(favourite).toContain("fill-current");
@@ -236,9 +237,12 @@ describe("Part 12 library UI contracts", () => {
 
     expect(adapter).toContain("MAX_WATCH_NEXT_ROWS = 500");
     expect(adapter).toContain('.eq("status", "watch_next")');
+    expect(adapter).toContain('.order("priority", { ascending: false })');
     expect(adapter).toContain(
       '.order("queue_position", { ascending: true, nullsFirst: false })',
     );
+    expect(adapter).toContain('.order("created_at", { ascending: true })');
+    expect(adapter).toContain('.order("id", { ascending: true })');
     expect(adapter).toContain(".range(0, MAX_WATCH_NEXT_ROWS)");
     expect(page).toContain("getCurrentUserWatchNextMovies");
     expect(page).not.toContain("listLibraryMovies");
@@ -334,7 +338,7 @@ describe("Part 16F-B Batch 2B library polish contracts", () => {
     expect(remove).toContain('variant="outline"');
     expect(remove).toContain("border-destructive/50");
     expect(remove).toContain("aria-label={`Remove ${movieTitle}");
-    expect(favourite).toContain("aria-pressed={favourite}");
+    expect(favourite).toContain("aria-pressed={confirmedFavourite}");
   });
 
   it("aligns the responsive selection toolbar and gives clear and exit visible borders", () => {
@@ -344,7 +348,8 @@ describe("Part 16F-B Batch 2B library polish contracts", () => {
 
     expect(selection).toContain("grid items-end gap-3");
     expect(selection).toContain("sm:grid-cols-2");
-    expect(selection).toContain("xl:grid-cols-[minmax(15rem,1fr)_auto_auto]");
+    expect(selection).toContain("xl:grid-cols-[minmax(15rem,1fr)_auto_auto_auto]");
+    expect(selection).toContain("BulkAddToListDialog selectedIds={selectedIds}");
     expect(selection).not.toContain('variant="ghost"');
     expect(selection.match(/variant="outline"/g)?.length).toBeGreaterThanOrEqual(
       3,
@@ -368,7 +373,8 @@ describe("Part 16F-B Batch 2B library polish contracts", () => {
     const action = source("app/(app)/actions/library.ts");
 
     expect(form).toContain('name="movieTitle" value={movieTitle}');
-    expect(form).toContain("/library?removed=");
+    expect(form).toContain('name="redirectAfterRemoval"');
+    expect(action).toContain("/library?removed=");
     expect(page).toContain("getMovieRemovalMessage(removedTitle)");
     expect(page).toContain('role="status"');
     expect(action).toContain('formData.get("movieTitle")');
@@ -379,8 +385,8 @@ describe("Part 16F-B Batch 2B library polish contracts", () => {
     const management = source("components/movies/movie-management-form.tsx");
 
     expect(controls).toContain('name="actor"');
-    expect(management).toContain("SELECTABLE_LIBRARY_MOVIE_STATUSES");
-    expect(management).toContain('status === "watched"');
+    expect(management).toContain("MOVIE_MANAGEMENT_SELECTABLE_STATUSES");
+    expect(management).toContain("getMovieManagementFieldVisibility(status)");
     expect(management).toContain("getWatchedDateInput(item.watchedAt)");
     expect(management).toContain("setWatchedDate(event.target.value)");
   });

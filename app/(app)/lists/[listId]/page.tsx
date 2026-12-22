@@ -15,7 +15,7 @@ import {
   getSafeListLoadError,
   ListLoadError,
 } from "@/components/lists/list-load-error";
-import { ListMovieRow } from "@/components/lists/list-movie-row";
+import { SortableListMovies } from "@/components/lists/sortable-list-movies";
 import { Badge } from "@/components/ui/badge";
 import {
   PageContainer,
@@ -36,6 +36,7 @@ type ListDetailPageProps = {
   searchParams: Promise<{
     add?: string | string[];
     created?: string | string[];
+    cover?: string | string[];
     listQuery?: string | string[];
     listStatus?: string | string[];
     listFavourite?: string | string[];
@@ -110,6 +111,7 @@ async function ListDetailContent({
   }
 
   const created = first(query.created) === "1";
+  const coverFailed = created && first(query.cover) === "failed";
 
   return (
     <div className="space-y-8">
@@ -118,7 +120,7 @@ async function ListDetailContent({
           className="rounded-lg border border-emerald-300 bg-emerald-50 p-3 text-sm font-medium text-emerald-900 dark:border-emerald-900 dark:bg-emerald-950 dark:text-emerald-100"
           role="status"
         >
-          Your private list was created.
+          {coverFailed ? "Your private list was created, but its cover could not be saved. Choose Edit to upload it again." : "Your private list was created."}
         </p>
       ) : null}
 
@@ -218,17 +220,7 @@ async function ListDetailContent({
             </div>
           </div>
         ) : (
-          <ol className="mt-4 space-y-3">
-            {data.movies.map((item, index) => (
-              <ListMovieRow
-                key={item.listMovieId}
-                item={item}
-                listName={data.list.name}
-                isFirst={index === 0}
-                isLast={index === data.movies.length - 1}
-              />
-            ))}
-          </ol>
+          <SortableListMovies movies={data.movies} listName={data.list.name} />
         )}
       </section>
 

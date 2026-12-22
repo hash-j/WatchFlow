@@ -1,6 +1,8 @@
 "use server";
 
 import "server-only";
+import { deleteAccountArtwork } from "@/lib/artwork/server";
+import { ArtworkError } from "@/lib/artwork/images";
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -28,6 +30,10 @@ import {
   profileSettingsSchema,
 } from "@/lib/settings/validation";
 import { logSupabaseError } from "@/lib/supabase/error-logging";
+import {
+  revalidateApplicationPreferenceViews,
+  revalidateLibraryDerivedViews,
+} from "@/lib/revalidation/private-data";
 
 function value(formData: FormData, key: string) {
   const result = formData.get(key);
@@ -54,7 +60,7 @@ function persistenceError(error: unknown): SettingsActionState {
   return {
     status: "error",
     message:
-      error instanceof SettingsPersistenceError
+      error instanceof SettingsPersistenceError || error instanceof ArtworkError
         ? error.message
         : "WatchFlow could not save that change. Please try again.",
     fieldErrors: {},
@@ -140,16 +146,7 @@ export async function updateApplicationPreferencesAction(
       session.user.id,
       parsed.data,
     );
-    for (const path of [
-      "/dashboard",
-      "/search",
-      "/library",
-      "/schedule",
-      "/statistics",
-    ]) {
-      revalidatePath(path);
-    }
-    revalidatePath("/settings/preferences");
+    revalidateApplicationPreferenceViews();
     return {
       status: "success",
       message: "Application preferences saved.",
@@ -172,6 +169,16 @@ export async function updateNotificationPreferencesAction(
     scheduleRemindersEnabled: formData.get("scheduleRemindersEnabled"),
     reminderOffsetMinutes: value(formData, "reminderOffsetMinutes"),
     weeklySummaryEnabled: formData.get("weeklySummaryEnabled"),
+    notificationMovieStatusEnabled: formData.get(
+      "notificationMovieStatusEnabled",
+    ),
+    notificationWatchNextEnabled: formData.get(
+      "notificationWatchNextEnabled",
+    ),
+    notificationCustomListsEnabled: formData.get(
+      "notificationCustomListsEnabled",
+    ),
+    notificationImportsEnabled: formData.get("notificationImportsEnabled"),
   });
 
   if (!parsed.success) return validationError(flattenZodErrors(parsed.error));
@@ -182,10 +189,9 @@ export async function updateNotificationPreferencesAction(
       session.user.id,
       parsed.data,
     );
-    revalidatePath("/settings/notifications");
     return {
       status: "success",
-      message: "Notification preferences saved for future delivery.",
+      message: "Notification preferences saved.",
       fieldErrors: {},
     };
   } catch (error) {
@@ -212,20 +218,8 @@ export async function deleteLibraryDataAction(
     return persistenceError(error);
   }
 
-  for (const path of [
-    "/dashboard",
-    "/library",
-    "/watch-next",
-    "/schedule",
-    "/lists",
-    "/picker",
-    "/recommendations",
-    "/statistics",
-    "/settings/data",
-  ]) {
-    revalidatePath(path);
-  }
-  revalidatePath("/lists", "layout");
+  revalidateLibraryDerivedViews();
+  revalidatePath("/settings/data");
   redirect(`/settings/data?libraryDeleted=${removed}`);
 }
 
@@ -252,6 +246,7 @@ export async function deleteAccountAction(
   }
 
   try {
+    await deleteAccountArtwork(session.client, session.user.id);
     await deleteVerifiedAuthUser(session.user);
   } catch (error) {
     return persistenceError(error);

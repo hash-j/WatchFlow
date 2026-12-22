@@ -32,13 +32,17 @@ export async function addControlledMovie(
     throw new Error("TMDB returned a controlled QA result without a valid ID.");
   }
 
-  await clickAndWaitForMutation(
-    page,
-    result.getByRole("button", { name: "Add to Library" }),
-    {
-      success: /(?:Added to your library|already in your library)/,
-    },
-  );
+  const addButton = result.getByRole("button", { name: "Add to Library" });
+  if ((await addButton.count()) === 0) {
+    await expect(
+      result.getByRole("button", { name: "Already in your Library" }),
+    ).toBeDisabled();
+    return { title, tmdbId, addedByTest: false };
+  }
+
+  await clickAndWaitForMutation(page, addButton, {
+    success: /(?:Added to your library|already in your library)/,
+  });
 
   const message = await result.getByRole("status").innerText();
   return {
@@ -68,12 +72,17 @@ export async function removeControlledMovie(
     }),
   ).toBeVisible();
 
-  await page.getByRole("button", { name: "Remove" }).click();
+  await page
+    .getByRole("button", {
+      name: `Remove ${movie.title} from your library`,
+      exact: true,
+    })
+    .click();
   await clickAndWaitForMutation(
     page,
     page.getByRole("button", { name: "Yes, remove" }),
     {
-      url: /\/library$/,
+      url: /\/library(?:\?.*)?$/,
       visible: page.getByRole("heading", { level: 1, name: "Library" }),
     },
   );

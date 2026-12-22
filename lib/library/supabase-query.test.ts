@@ -1,13 +1,13 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { createClientMock, readUserPreferencesMock } = vi.hoisted(() => ({
-  createClientMock: vi.fn(),
+const { getAuthContextMock, readUserPreferencesMock } = vi.hoisted(() => ({
+  getAuthContextMock: vi.fn(),
   readUserPreferencesMock: vi.fn(),
 }));
 
 vi.mock("server-only", () => ({}));
-vi.mock("../supabase/server", () => ({ createClient: createClientMock }));
+vi.mock("../supabase/auth", () => ({ getAuthContext: getAuthContextMock }));
 vi.mock("../supabase/error-logging", () => ({
   logSupabaseError: vi.fn(),
 }));
@@ -58,7 +58,7 @@ const row = {
 };
 
 beforeEach(() => {
-  createClientMock.mockReset();
+  getAuthContextMock.mockReset();
   readUserPreferencesMock.mockReset();
 });
 
@@ -193,12 +193,8 @@ describe("private Supabase library page query", () => {
 });
 
 describe("library query session and preference reuse", () => {
-  it("authenticates once and reads preferences through the same client", async () => {
+  it("reuses the request identity and client for owner-scoped preferences", async () => {
     const rows = createRowsBuilder({ data: [row], count: 1, error: null });
-    const getUser = vi.fn().mockResolvedValue({
-      data: { user: { id: "verified-user-id" } },
-      error: null,
-    });
     const rpc = vi.fn((name: string) =>
       name === "watchflow_library_rows_v2"
         ? rows
@@ -212,8 +208,11 @@ describe("library query session and preference reuse", () => {
             error: null,
           }),
     );
-    const client = { auth: { getUser }, rpc };
-    createClientMock.mockResolvedValue(client);
+    const client = { rpc };
+    getAuthContextMock.mockResolvedValue({
+      client,
+      user: { id: "verified-user-id" },
+    });
     readUserPreferencesMock.mockResolvedValue({
       defaultLibraryView: "list",
       moviesPerPage: 48,
@@ -221,12 +220,70 @@ describe("library query session and preference reuse", () => {
 
     const result = await getLibraryPageData({});
 
-    expect(getUser).toHaveBeenCalledOnce();
+    expect(getAuthContextMock).toHaveBeenCalledOnce();
     expect(readUserPreferencesMock).toHaveBeenCalledWith(
       client,
       "verified-user-id",
     );
     expect(result.state).toMatchObject({ view: "list", perPage: 48 });
     expect(result.pagination.totalItems).toBe(1);
+  });
+
+  it("starts independent facets while preferences are still loading", async () => {
+    const events: string[] = [];
+    let resolvePreferences: ((value: {
+      defaultLibraryView: "grid";
+      moviesPerPage: 24;
+    }) => void) | undefined;
+    const preferences = new Promise<{
+      defaultLibraryView: "grid";
+      moviesPerPage: 24;
+    }>((resolve) => {
+      resolvePreferences = resolve;
+    });
+    const rows = createRowsBuilder({ data: [], count: 0, error: null });
+    const rpc = vi.fn((name: string) => {
+      events.push(name);
+      return name === "watchflow_library_rows_v2"
+        ? rows
+        : Promise.resolve({
+            data: {
+              genres: [],
+              directors: [],
+              years: [],
+              counts: { all: 0, watched: 0, unwatched: 0, favourites: 0 },
+            },
+            error: null,
+          });
+    });
+    getAuthContextMock.mockResolvedValue({
+      user: { id: "verified-user-id" },
+      client: { rpc },
+    });
+    readUserPreferencesMock.mockImplementation(() => {
+      events.push("preferences");
+      return preferences;
+    });
+
+    const resultPromise = getLibraryPageData({ actor: "Actor Name" });
+    await vi.waitFor(() => {
+      expect(events).toEqual([
+        "preferences",
+        "watchflow_library_filter_options",
+      ]);
+    });
+    resolvePreferences?.({ defaultLibraryView: "grid", moviesPerPage: 24 });
+    await resultPromise;
+
+    expect(events).toEqual([
+      "preferences",
+      "watchflow_library_filter_options",
+      "watchflow_library_rows_v2",
+    ]);
+    expect(rpc).toHaveBeenCalledWith(
+      "watchflow_library_rows_v2",
+      expect.objectContaining({ p_actor: "Actor Name" }),
+      { count: "exact" },
+    );
   });
 });

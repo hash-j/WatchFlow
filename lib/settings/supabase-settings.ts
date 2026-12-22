@@ -3,6 +3,7 @@ import "server-only";
 import type { SupabaseClient, User } from "@supabase/supabase-js";
 
 import { createClient } from "@/lib/supabase/server";
+import { getAuthContext } from "@/lib/supabase/auth";
 import { logSupabaseError } from "@/lib/supabase/error-logging";
 import { SettingsPersistenceError } from "./errors";
 import {
@@ -57,7 +58,7 @@ export async function readUserPreferences(
   const { data, error } = await client
     .from("user_preferences")
     .select(
-      "default_movie_status, default_priority, default_library_view, date_format, time_format, show_adult_results, include_unreleased_movies, preferred_language, movies_per_page, email_notifications_enabled, schedule_reminders_enabled, reminder_offset_minutes, weekly_summary_enabled",
+      "default_movie_status, default_priority, default_library_view, date_format, time_format, show_adult_results, include_unreleased_movies, preferred_language, movies_per_page, email_notifications_enabled, push_notifications_enabled, schedule_reminders_enabled, reminder_offset_minutes, weekly_summary_enabled, notification_movie_status_enabled, notification_watch_next_enabled, notification_custom_lists_enabled, notification_imports_enabled",
     )
     .eq("user_id", userId)
     .maybeSingle();
@@ -81,21 +82,23 @@ export async function getCurrentUserPreferences() {
 }
 
 export async function getSettingsPageData() {
-  const session = await authenticateSettings();
+  const { client, profile: profileRow, user } = await getAuthContext();
 
-  if (!session) {
-    return null;
-  }
-
-  const [profile, preferences, libraryCount] = await Promise.all([
-    readProfileSettings(session.client, session.user.id),
-    readUserPreferences(session.client, session.user.id),
-    countUserLibrary(session.client, session.user.id),
+  const [preferences, libraryCount] = await Promise.all([
+    readUserPreferences(client, user.id),
+    countUserLibrary(client, user.id),
   ]);
 
   return {
-    user: session.user,
-    profile,
+    user: {
+      id: user.id,
+      email: user.email ?? undefined,
+      created_at:
+        typeof profileRow?.created_at === "string"
+          ? profileRow.created_at
+          : undefined,
+    },
+    profile: mapProfileSettings(profileRow),
     preferences,
     libraryCount,
   };
@@ -164,6 +167,10 @@ export async function updateNotificationPreferences(
     | "scheduleRemindersEnabled"
     | "reminderOffsetMinutes"
     | "weeklySummaryEnabled"
+    | "notificationMovieStatusEnabled"
+    | "notificationWatchNextEnabled"
+    | "notificationCustomListsEnabled"
+    | "notificationImportsEnabled"
   >,
 ) {
   const { error } = await client.from("user_preferences").upsert(

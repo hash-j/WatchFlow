@@ -1,8 +1,74 @@
 # WatchFlow Testing Guide
 
-Last reviewed: 2026-08-30
+Last reviewed: 2026-09-30
 
 ## Current release evidence
+
+## Part 18J-C Google Calendar transport coverage
+
+Part 18J-C uses mocked `fetch` and injected executor dependencies for normal
+tests; unit and full suites never contact Google. Coverage verifies UTC,
+Asia/Karachi, America/Los_Angeles, and a DST-sensitive instant; token refresh
+and optional rotation; deterministic create/update conflict convergence;
+delete and delete-404 behavior; 429/5xx/network/auth/terminal classification;
+malformed responses; exact claim/finalize arguments; stale finalization;
+encrypted owner binding; and absence of token/error leakage.
+
+Migration/source and rollback-only PostgreSQL coverage proves the replacement
+RPC is owner/connection/provider-bound, browser roles cannot execute it, a
+paused connection remains paused with unchanged metadata after rotation, and
+paused/disconnect-pending connections cannot be claimed. Guarded integration
+also verifies that a schedule change made while paused retains its current
+`upsert` source version for reconciliation after resume. The database check
+also validates the corrected Google-compatible deterministic event alphabet.
+
+Focused command:
+
+```text
+npx vitest run lib/calendar app/api/internal/calendar/sync/route.test.ts lib/supabase/background.test.ts --configLoader native --pool threads --maxWorkers=1 --no-file-parallelism
+```
+
+Real Google acceptance is a separate human-checkpoint operation against
+watchflow-dev. It must pin the development project and controlled account,
+then create, repeat, reschedule, and unschedule one fixture while checking one
+event, stable identity, mapping/job convergence, second-user isolation,
+unrelated-event preservation, and exact cleanup. Do not run that flow against
+Production or without explicit approval for real provider mutations.
+
+## Part 18J-B Google OAuth coverage
+
+Part 18J-B unit/contract tests cover OAuth URL scope/offline/PKCE parameters,
+missing refresh access, verified identity, high-entropy independent state,
+malformed cookies, AES-256-GCM round trips, owner-bound AAD, tampering, invalid
+keys, one-time hashed-state SQL, the narrow RPC privilege model, absence of
+access-token persistence, and absence of calendar event transport. Provider
+network tests use injected `fetch` responses and never contact Google.
+
+Live acceptance remains required after applying migration `202609290003` to
+watchflow-dev and configuring a development Google OAuth client plus encryption
+key. Acceptance must verify connect/reconnect, denial, state replay/expiry,
+pause/enable, disconnect/revocation behavior, two-user isolation, RLS, secret
+non-exposure, and exact fixture cleanup. It must not use Production.
+
+Part 18J-A adds source-only contract coverage in `lib/calendar`. It verifies
+deterministic source/version/event identifiers, the four-table migration,
+credential isolation, owner-read-only RLS/grants, desired-state coalescing,
+bounded `SKIP LOCKED` claims, exact lease/version finalization, retries, and
+mapping cleanup. These tests do not claim an installed watchflow-dev migration,
+working OAuth, Google API delivery, or browser acceptance.
+
+The clean PostgreSQL 18 release job also runs
+`supabase/testing/part18j_calendar_foundation.sql` after rebuilding every
+migration. That rollback-only check exercises enqueue/claim exclusivity,
+identical-work lease preservation, stale-finalization rejection, mapping
+upsert/delete convergence, owner isolation, and the service-role grant boundary
+without Google or retained fixtures.
+
+Focused local command:
+
+```text
+npx vitest run lib/calendar --configLoader native --pool threads --maxWorkers=1 --no-file-parallelism
+```
 
 The final Part 15.5E evidence is in `docs/RELEASE_EVIDENCE.md`.
 
@@ -73,11 +139,18 @@ Application/build names:
 - `NEXT_PUBLIC_SUPABASE_URL`
 - `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`
 - `SUPABASE_SECRET_KEY`
+- `WATCHFLOW_SCHEDULER_SECRET`
 - `TMDB_READ_ACCESS_TOKEN`
 - `NEXT_PUBLIC_APP_URL`
+- `GOOGLE_CALENDAR_CLIENT_ID`
+- `GOOGLE_CALENDAR_CLIENT_SECRET`
+- `GOOGLE_CALENDAR_REDIRECT_URI`
+- `CALENDAR_TOKEN_ENCRYPTION_KEY`
+- `CALENDAR_TOKEN_ENCRYPTION_KEY_VERSION`
 
 Only public Supabase configuration and the public app origin may enter browser
-code. The Supabase secret and TMDB token are server-only.
+code. Supabase/TMDB secrets and every Google Calendar OAuth/encryption setting
+are server-only.
 
 Guarded browser/integration names:
 

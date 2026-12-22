@@ -2,11 +2,10 @@
 
 import "server-only";
 
-import { revalidatePath } from "next/cache";
-
 import {
   CsvImportValidationError,
   parseCsvText,
+  validateParsedCsvChunkPayload,
   validateCsvFileMetadata,
   validateParsedCsvPayload,
 } from "@/lib/import/csv";
@@ -19,6 +18,7 @@ import { importConfirmedMovies } from "@/lib/import/service";
 import { createImportMatchingDependencies, createMovieImportDependencies } from "@/lib/import/supabase-import";
 import {
   IMPORT_FIELDS,
+  CSV_IMPORT_CHUNK_SIZE,
   type ColumnMapping,
   type ImportActionResult,
   type ImportBatchResult,
@@ -32,14 +32,20 @@ import {
   LibraryValidationError,
 } from "@/lib/library/errors";
 import { createClient } from "@/lib/supabase/server";
+import {
+  revalidateLibraryDerivedViews,
+  revalidateNotificationViews,
+} from "@/lib/revalidation/private-data";
+import { createCsvImportCompletedNotification } from "@/lib/notifications/supabase-notifications";
+import { csvImportNotificationCompletionSchema } from "@/lib/notifications/validation";
 
-async function isAuthenticated() {
+async function authenticatedUser() {
   const supabase = await createClient();
   const {
     data: { user },
     error,
   } = await supabase.auth.getUser();
-  return !error && Boolean(user);
+  return error ? null : user;
 }
 
 function friendlyImportError(error: unknown) {
@@ -73,7 +79,7 @@ function mappingFromUnknown(value: unknown): ColumnMapping {
 }
 
 function decisionsFromUnknown(value: unknown): ImportDecision[] {
-  if (!Array.isArray(value) || value.length > 500) {
+  if (!Array.isArray(value) || value.length > CSV_IMPORT_CHUNK_SIZE) {
     throw new LibraryValidationError("The import decisions are invalid.");
   }
 
@@ -99,12 +105,16 @@ function decisionsFromUnknown(value: unknown): ImportDecision[] {
       acceptDefaultStatus:
         "acceptDefaultStatus" in decision &&
         decision.acceptDefaultStatus === true,
+      skipReason:
+        "skipReason" in decision && decision.skipReason === "duplicate"
+          ? "duplicate"
+          : "user",
     };
   });
 }
 
 function rowIdsFromUnknown(value: unknown) {
-  if (!Array.isArray(value) || value.length > 500) {
+  if (!Array.isArray(value) || value.length > CSV_IMPORT_CHUNK_SIZE) {
     throw new LibraryValidationError("The selected import rows are invalid.");
   }
 
@@ -124,10 +134,19 @@ function rowIdsFromUnknown(value: unknown) {
   return new Set(rowIds);
 }
 
+function validateChunk(parsed: ParsedCsv) {
+  if (parsed.rows.length > CSV_IMPORT_CHUNK_SIZE) {
+    throw new LibraryValidationError(
+      `Process no more than ${CSV_IMPORT_CHUNK_SIZE} CSV rows per request.`,
+    );
+  }
+  return parsed;
+}
+
 export async function parseCsvAction(
   formData: FormData,
 ): Promise<ImportActionResult<ParsedCsv>> {
-  if (!(await isAuthenticated())) {
+  if (!(await authenticatedUser())) {
     return {
       ok: false,
       message: "Your session has expired. Sign in again before importing movies.",
@@ -153,7 +172,7 @@ export async function matchCsvRowsAction(input: {
   mapping: unknown;
   rowIds: unknown;
 }): Promise<ImportActionResult<ImportRowMatch[]>> {
-  if (!(await isAuthenticated())) {
+  if (!(await authenticatedUser())) {
     return {
       ok: false,
       message: "Your session has expired. Sign in again before importing movies.",
@@ -161,7 +180,7 @@ export async function matchCsvRowsAction(input: {
   }
 
   try {
-    const parsed = validateParsedCsvPayload(input.parsed);
+    const parsed = validateChunk(validateParsedCsvChunkPayload(input.parsed));
     const mapping = mappingFromUnknown(input.mapping);
     const rows = validateAndMapRows(parsed, mapping);
     const requestedRows = rowIdsFromUnknown(input.rowIds);
@@ -179,8 +198,10 @@ export async function confirmCsvImportAction(input: {
   parsed: unknown;
   mapping: unknown;
   decisions: unknown;
+  notificationCompletion: unknown;
 }): Promise<ImportActionResult<ImportBatchResult>> {
-  if (!(await isAuthenticated())) {
+  const user = await authenticatedUser();
+  if (!user) {
     return {
       ok: false,
       message: "Your session has expired. Sign in again before importing movies.",
@@ -188,21 +209,40 @@ export async function confirmCsvImportAction(input: {
   }
 
   try {
-    const parsed = validateParsedCsvPayload(input.parsed);
+    const parsed = validateChunk(validateParsedCsvChunkPayload(input.parsed));
     const rows = validateAndMapRows(parsed, mappingFromUnknown(input.mapping));
-    const result = await importConfirmedMovies(
+    const notificationCompletion = csvImportNotificationCompletionSchema.parse(
+      input.notificationCompletion,
+    );
+    let result = await importConfirmedMovies(
       rows,
       decisionsFromUnknown(input.decisions),
       createMovieImportDependencies(),
     );
 
-    revalidatePath("/dashboard");
-    revalidatePath("/library", "layout");
-    revalidatePath("/statistics");
-    revalidatePath("/watch-next");
-    revalidatePath("/schedule");
-    revalidatePath("/picker");
-    revalidatePath("/recommendations");
+    if (
+      notificationCompletion.finalBatch &&
+      result.summary.total > 0 &&
+      result.summary.failed === 0
+    ) {
+      try {
+        await createCsvImportCompletedNotification({
+          verifiedUserId: user.id,
+          completionId: notificationCompletion.completionId,
+        });
+        revalidateNotificationViews();
+      } catch {
+        result = {
+          ...result,
+          warnings: [
+            ...result.warnings,
+            "Movies were imported, but the completion notification could not be created.",
+          ],
+        };
+      }
+    }
+
+    revalidateLibraryDerivedViews();
     return { ok: true, data: result };
   } catch (error) {
     return { ok: false, message: friendlyImportError(error) };

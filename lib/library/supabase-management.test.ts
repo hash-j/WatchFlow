@@ -1,14 +1,22 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { createClientMock } = vi.hoisted(() => ({
+const { createClientMock, readSnapshotsMock, createNotificationMock } = vi.hoisted(() => ({
   createClientMock: vi.fn(),
+  readSnapshotsMock: vi.fn(),
+  createNotificationMock: vi.fn(),
 }));
 
 vi.mock("server-only", () => ({}));
 vi.mock("../supabase/server", () => ({ createClient: createClientMock }));
 vi.mock("../supabase/error-logging", () => ({
   logSupabaseError: vi.fn(),
+}));
+vi.mock("../notifications/supabase-notifications", () => ({
+  readOwnedMovieStatusTransitionSnapshots: readSnapshotsMock,
+  createMovieStatusTransitionNotification: createNotificationMock,
+  isMovieStatusNotificationTarget: (status: string) =>
+    ["watch_next", "currently_watching", "watched"].includes(status),
 }));
 
 import {
@@ -34,34 +42,62 @@ const input: ValidatedMovieManagement = {
   scheduledFor: null,
   timezone: null,
   scheduleNote: null,
+  preservePersonalRating: false,
+  preservePriority: false,
+  preserveWouldWatchAgain: false,
 };
-
-function createBuilder(result: { data: unknown; error: unknown }) {
-  const builder = {
-    select: vi.fn(),
-    update: vi.fn(),
-    eq: vi.fn(),
-    not: vi.fn(),
-    order: vi.fn(),
-    limit: vi.fn(),
-    maybeSingle: vi.fn().mockResolvedValue(result),
-  };
-
-  builder.select.mockReturnValue(builder);
-  builder.update.mockReturnValue(builder);
-  builder.eq.mockReturnValue(builder);
-  builder.not.mockReturnValue(builder);
-  builder.order.mockReturnValue(builder);
-  builder.limit.mockReturnValue(builder);
-
-  return builder;
-}
 
 beforeEach(() => {
   createClientMock.mockReset();
+  readSnapshotsMock.mockReset().mockResolvedValue([]);
+  createNotificationMock.mockReset().mockResolvedValue({
+    id: "notification-id",
+    created: true,
+  });
 });
 
 describe("authenticated Supabase movie updates", () => {
+  it("creates a notification only after a successful owned status transition", async () => {
+    const snapshot = {
+      userMovieId: "owned-row-id",
+      status: "scheduled",
+      updatedAt: "2026-09-24T10:00:00.000Z",
+      movieTitle: "Arrival",
+    };
+    readSnapshotsMock.mockResolvedValue([snapshot]);
+    const client = {
+      rpc: vi.fn().mockResolvedValue({ data: true, error: null }),
+    } as unknown as SupabaseClient;
+
+    await expect(
+      createSupabaseManagementDependencies().updateMovie(
+        { userId: "verified-user-id", client } as never,
+        "owned-row-id",
+        { ...input, status: "currently_watching" },
+      ),
+    ).resolves.toBe(true);
+
+    expect(readSnapshotsMock).toHaveBeenCalledWith(
+      client,
+      "verified-user-id",
+      ["owned-row-id"],
+    );
+    expect(createNotificationMock).toHaveBeenCalledWith({
+      verifiedUserId: "verified-user-id",
+      snapshot,
+      nextStatus: "currently_watching",
+    });
+
+    client.rpc = vi.fn().mockResolvedValue({ data: false, error: null });
+    createNotificationMock.mockClear();
+    await createSupabaseManagementDependencies().updateMovie(
+      { userId: "verified-user-id", client } as never,
+      "another-users-row-id",
+      { ...input, status: "currently_watching" },
+    );
+    expect(createNotificationMock).not.toHaveBeenCalled();
+  });
+
   it("verifies authentication with auth.getUser", async () => {
     const getUser = vi.fn().mockResolvedValue({
       data: { user: { id: "verified-user-id" } },
@@ -225,15 +261,8 @@ describe("authenticated Supabase movie updates", () => {
   });
 
   it("schedules an owned row through one atomic scheduling RPC", async () => {
-    const lookup = createBuilder({
-      data: { id: "owned-row-id", movie_id: 42 },
-      error: null,
-    });
     const rpc = vi.fn().mockResolvedValue({ data: true, error: null });
-    const client = {
-      from: vi.fn().mockReturnValue(lookup),
-      rpc,
-    } as unknown as SupabaseClient;
+    const client = { rpc } as unknown as SupabaseClient;
 
     await expect(
       scheduleAuthenticatedUserMovie(
@@ -246,10 +275,9 @@ describe("authenticated Supabase movie updates", () => {
           scheduleNote: null,
         },
       ),
-    ).resolves.toEqual({ movieId: "42" });
+    ).resolves.toEqual({ movieId: "" });
 
-    expect(lookup.eq).toHaveBeenNthCalledWith(1, "id", "owned-row-id");
-    expect(lookup.eq).toHaveBeenNthCalledWith(2, "user_id", "verified-user-id");
+    expect(rpc).toHaveBeenCalledOnce();
     expect(rpc).toHaveBeenCalledWith("watchflow_schedule_movie", {
       p_library_id: "owned-row-id",
       p_scheduled_for: "2099-07-22T14:30:00.000Z",
@@ -259,13 +287,9 @@ describe("authenticated Supabase movie updates", () => {
     expect(rpc.mock.calls[0][1]).not.toHaveProperty("user_id");
   });
 
-  it("does not schedule another user's movie", async () => {
-    const lookup = createBuilder({ data: null, error: null });
-    const rpc = vi.fn();
-    const client = {
-      from: vi.fn().mockReturnValue(lookup),
-      rpc,
-    } as unknown as SupabaseClient;
+  it("trusts the RPC's owner check when another user's movie is requested", async () => {
+    const rpc = vi.fn().mockResolvedValue({ data: false, error: null });
+    const client = { rpc } as unknown as SupabaseClient;
 
     await expect(
       scheduleAuthenticatedUserMovie(
@@ -279,16 +303,107 @@ describe("authenticated Supabase movie updates", () => {
         },
       ),
     ).resolves.toBeNull();
+    expect(rpc).toHaveBeenCalledOnce();
+    expect(client).not.toHaveProperty("from");
+  });
+
+  it("sets an owned Watch Next priority through its narrow RPC", async () => {
+    const rpc = vi.fn().mockResolvedValue({
+      data: { success: true, priority: 5 },
+      error: null,
+    });
+    const dependencies = createSupabaseManagementDependencies();
+
+    await expect(
+      dependencies.setWatchNextPriority(
+        {
+          userId: "verified-user-id",
+          client: { rpc } as unknown as SupabaseClient,
+        },
+        "owned-row-id",
+        5,
+      ),
+    ).resolves.toBe(true);
+
+    expect(rpc).toHaveBeenCalledWith("watchflow_set_watch_next_priority", {
+      p_user_movie_id: "owned-row-id",
+      p_priority: 5,
+    });
+    expect(rpc.mock.calls[0][1]).not.toHaveProperty("user_id");
+    expect(createNotificationMock).not.toHaveBeenCalled();
+  });
+
+  it("preserves hidden metadata through an authenticated owner-scoped lookup", async () => {
+    const rpc = vi.fn().mockResolvedValue({ data: true, error: null });
+    const query = {
+      select: vi.fn(),
+      eq: vi.fn(),
+      maybeSingle: vi.fn().mockResolvedValue({
+        data: {
+          personal_rating: 9.2,
+          priority: 4,
+          would_watch_again: true,
+        },
+        error: null,
+      }),
+    };
+    query.select.mockReturnValue(query);
+    query.eq.mockReturnValue(query);
+    const from = vi.fn().mockReturnValue(query);
+    const client = { from, rpc } as unknown as SupabaseClient;
+
+    await expect(
+      updateAuthenticatedUserMovie(client, "verified-user-id", "owned-row-id", {
+        ...input,
+        preservePersonalRating: true,
+        preservePriority: true,
+        preserveWouldWatchAgain: true,
+      }),
+    ).resolves.toBe(true);
+
+    expect(from).toHaveBeenCalledWith("user_movies");
+    expect(query.select).toHaveBeenCalledWith(
+      "personal_rating,priority,would_watch_again",
+    );
+    expect(query.eq).toHaveBeenNthCalledWith(1, "id", "owned-row-id");
+    expect(query.eq).toHaveBeenNthCalledWith(2, "user_id", "verified-user-id");
+    expect(rpc).toHaveBeenCalledWith(
+      "watchflow_update_library_movie_v2",
+      expect.objectContaining({
+        p_personal_rating: 9.2,
+        p_priority: 4,
+        p_would_watch_again: true,
+      }),
+    );
+  });
+
+  it("does not mutate a row when the preservation lookup is not owned", async () => {
+    const rpc = vi.fn();
+    const query = {
+      select: vi.fn(),
+      eq: vi.fn(),
+      maybeSingle: vi.fn().mockResolvedValue({ data: null, error: null }),
+    };
+    query.select.mockReturnValue(query);
+    query.eq.mockReturnValue(query);
+    const client = {
+      from: vi.fn().mockReturnValue(query),
+      rpc,
+    } as unknown as SupabaseClient;
+
+    await expect(
+      updateAuthenticatedUserMovie(
+        client,
+        "verified-user-id",
+        "another-users-row-id",
+        { ...input, preservePriority: true },
+      ),
+    ).resolves.toBe(false);
     expect(rpc).not.toHaveBeenCalled();
   });
 
   it("does not report a profile permission denial as a missing scheduling RPC", async () => {
-    const lookup = createBuilder({
-      data: { id: "owned-row-id", movie_id: 42 },
-      error: null,
-    });
     const client = {
-      from: vi.fn().mockReturnValue(lookup),
       rpc: vi.fn().mockResolvedValue({
         data: null,
         error: {
@@ -314,12 +429,7 @@ describe("authenticated Supabase movie updates", () => {
   });
 
   it("reports a missing scheduling RPC explicitly", async () => {
-    const lookup = createBuilder({
-      data: { id: "owned-row-id", movie_id: 42 },
-      error: null,
-    });
     const client = {
-      from: vi.fn().mockReturnValue(lookup),
       rpc: vi.fn().mockResolvedValue({
         data: null,
         error: {
@@ -364,6 +474,7 @@ describe("authenticated Supabase movie updates", () => {
       p_user_movie_id: "owned-row-id",
       p_direction: "down",
     });
+    expect(createNotificationMock).not.toHaveBeenCalled();
   });
 
   it("refuses a queue item that is not owned by the RPC caller", async () => {

@@ -7,19 +7,26 @@ const mocks = vi.hoisted(() => ({
   updateOwnedCustomList: vi.fn(),
   deleteOwnedCustomList: vi.fn(),
   addOwnedMoviesToList: vi.fn(),
+  getOwnedListChoices: vi.fn(),
+  moveOwnedCustomList: vi.fn(),
   moveOwnedListItem: vi.fn(),
   removeOwnedListMovie: vi.fn(),
   setOwnedMovieListMemberships: vi.fn(),
+  mutateArtwork: vi.fn(),
 }));
 
 vi.mock("server-only", () => ({}));
 vi.mock("next/cache", () => ({ revalidatePath: mocks.revalidatePath }));
+vi.mock("next/server", () => ({ after: (callback: () => void) => callback() }));
 vi.mock("next/navigation", () => ({ redirect: mocks.redirect }));
+vi.mock("@/lib/artwork/server", () => ({ mutateArtwork: mocks.mutateArtwork }));
 vi.mock("@/lib/lists/supabase-lists", () => ({
   createOwnedCustomList: mocks.createOwnedCustomList,
   updateOwnedCustomList: mocks.updateOwnedCustomList,
   deleteOwnedCustomList: mocks.deleteOwnedCustomList,
   addOwnedMoviesToList: mocks.addOwnedMoviesToList,
+  getOwnedListChoices: mocks.getOwnedListChoices,
+  moveOwnedCustomList: mocks.moveOwnedCustomList,
   moveOwnedListItem: mocks.moveOwnedListItem,
   removeOwnedListMovie: mocks.removeOwnedListMovie,
   setOwnedMovieListMemberships: mocks.setOwnedMovieListMemberships,
@@ -27,9 +34,11 @@ vi.mock("@/lib/lists/supabase-lists", () => ({
 
 import {
   addMoviesToListAction,
+  getBulkListChoicesAction,
   createListAction,
   deleteListAction,
   moveListItemAction,
+  moveCustomListAction,
   removeMovieFromListAction,
   setMovieListMembershipsAction,
   updateListAction,
@@ -40,6 +49,7 @@ import {
   ListsMissingRpcError,
 } from "./errors";
 import { initialListActionState } from "./types";
+import { ArtworkError } from "@/lib/artwork/images";
 
 const listId = "11111111-1111-4111-8111-111111111111";
 const listMovieId = "22222222-2222-4222-8222-222222222222";
@@ -81,15 +91,70 @@ beforeEach(() => {
   mocks.updateOwnedCustomList.mockResolvedValue(list);
   mocks.deleteOwnedCustomList.mockResolvedValue(true);
   mocks.addOwnedMoviesToList.mockResolvedValue(mutationResult());
+  mocks.moveOwnedCustomList.mockResolvedValue(mutationResult());
   mocks.moveOwnedListItem.mockResolvedValue(mutationResult());
   mocks.removeOwnedListMovie.mockResolvedValue(mutationResult());
   mocks.setOwnedMovieListMemberships.mockResolvedValue(mutationResult());
+  mocks.mutateArtwork.mockResolvedValue({ status: "success", message: "Image saved." });
   mocks.redirect.mockImplementation((url: string) => {
     throw new Error(`NEXT_REDIRECT:${url}`);
   });
 });
 
 describe("custom-list create, edit, and delete actions", () => {
+  function coverForm(operation = "upload") {
+    const form = new FormData(); form.set("name", "Weekend Movies"); form.set("listId", listId);
+    form.set("coverOperation", operation);
+    if (operation === "upload") form.set("coverImage", new File(["image"], "cover.png", { type: "image/png" }));
+    return form;
+  }
+  it("uploads an optional cover only after the owned list exists, never accepting a browser object path", async () => {
+    const form = coverForm(); form.set("path", "foreign/object"); form.set("userId", "foreign");
+    await expect(createListAction(initialListActionState, form)).rejects.toThrow(`NEXT_REDIRECT:/lists/${listId}?created=1`);
+    expect(mocks.mutateArtwork).toHaveBeenCalledWith({ kind: "list", listId }, "upload", expect.any(File));
+    expect(mocks.createOwnedCustomList.mock.invocationCallOrder[0]).toBeLessThan(mocks.mutateArtwork.mock.invocationCallOrder[0]);
+  });
+  it("keeps the newly created list and redirects with a safe notice if its optional upload fails", async () => {
+    mocks.mutateArtwork.mockRejectedValue(new Error("SECRET_STORAGE_DETAILS"));
+    await expect(createListAction(initialListActionState, coverForm())).rejects.toThrow(`NEXT_REDIRECT:/lists/${listId}?created=1&cover=failed`);
+    expect(mocks.createOwnedCustomList).toHaveBeenCalledTimes(1);
+    expect(mocks.deleteOwnedCustomList).not.toHaveBeenCalled();
+  });
+  it("rejects invalid, empty and oversized files before creating or updating list details", async () => {
+    for (const file of [new File(["<svg>"], "cover.svg", { type: "image/svg+xml" }),
+      new File([], "cover.png", { type: "image/png" }), new File([new Uint8Array(2 * 1024 * 1024 + 1)], "big.png", { type: "image/png" })]) {
+      const form = coverForm(); form.set("coverImage", file);
+      expect((await createListAction(initialListActionState, form)).status).toBe("error");
+      expect((await updateListAction(initialListActionState, form)).status).toBe("error");
+    }
+    expect(mocks.createOwnedCustomList).not.toHaveBeenCalled(); expect(mocks.updateOwnedCustomList).not.toHaveBeenCalled();
+    expect(mocks.mutateArtwork).not.toHaveBeenCalled();
+  });
+  it("rejects an ambiguous cover operation and a remove operation during creation", async () => {
+    expect((await createListAction(initialListActionState, coverForm("remove"))).status).toBe("error");
+    expect((await updateListAction(initialListActionState, coverForm("foreign"))).status).toBe("error");
+    expect(mocks.createOwnedCustomList).not.toHaveBeenCalled(); expect(mocks.updateOwnedCustomList).not.toHaveBeenCalled();
+  });
+  it("replaces or removes the cover through the existing private artwork flow after an owned metadata update", async () => {
+    for (const operation of ["upload", "remove"]) {
+      const result = await updateListAction(initialListActionState, coverForm(operation));
+      expect(result.status).toBe("success");
+      expect(mocks.mutateArtwork).toHaveBeenLastCalledWith({ kind: "list", listId }, operation, operation === "upload" ? expect.any(File) : null);
+    }
+  });
+  it("reports saved details plus a controlled cover failure, leaving edit retry possible", async () => {
+    mocks.mutateArtwork.mockRejectedValueOnce(new ArtworkError("Sign in again."));
+    const result = await updateListAction(initialListActionState, coverForm());
+    expect(result).toMatchObject({ status: "error", message: "List details saved, but the cover could not be changed. Sign in again." });
+    expect(mocks.revalidatePath).toHaveBeenCalledWith("/lists");
+  });
+  it("never changes artwork for a missing or unauthorized list", async () => {
+    mocks.updateOwnedCustomList.mockResolvedValueOnce(null);
+    expect((await updateListAction(initialListActionState, coverForm())).status).toBe("error");
+    mocks.updateOwnedCustomList.mockRejectedValueOnce(new ListsAuthenticationError());
+    expect((await updateListAction(initialListActionState, coverForm("remove"))).status).toBe("error");
+    expect(mocks.mutateArtwork).not.toHaveBeenCalled();
+  });
   it("creates a trimmed list, revalidates private views, and redirects to it", async () => {
     const formData = new FormData();
     formData.set("name", "  Weekend   Movies ");
@@ -108,8 +173,10 @@ describe("custom-list create, edit, and delete actions", () => {
       "user_id",
     );
     expect(mocks.revalidatePath).toHaveBeenCalledWith("/lists");
-    expect(mocks.revalidatePath).toHaveBeenCalledWith(`/lists/${listId}`);
-    expect(mocks.revalidatePath).toHaveBeenCalledWith("/library", "layout");
+    expect(mocks.revalidatePath).toHaveBeenCalledWith("/lists/[listId]", "page");
+    expect(mocks.revalidatePath).toHaveBeenCalledWith("/library/[movieId]", "page");
+    expect(mocks.revalidatePath).toHaveBeenCalledTimes(3);
+    expect(mocks.mutateArtwork).not.toHaveBeenCalled();
   });
 
   it("returns field errors for a blank name without writing", async () => {
@@ -173,8 +240,9 @@ describe("custom-list create, edit, and delete actions", () => {
       "user_id",
     );
     expect(mocks.revalidatePath).toHaveBeenCalledWith("/lists");
-    expect(mocks.revalidatePath).toHaveBeenCalledWith(`/lists/${listId}`);
-    expect(mocks.revalidatePath).toHaveBeenCalledWith("/library", "layout");
+    expect(mocks.revalidatePath).toHaveBeenCalledWith("/lists/[listId]", "page");
+    expect(mocks.revalidatePath).toHaveBeenCalledWith("/library/[movieId]", "page");
+    expect(mocks.revalidatePath).toHaveBeenCalledTimes(3);
   });
 
   it("reports a stale or foreign list without claiming an update", async () => {
@@ -238,12 +306,73 @@ describe("custom-list create, edit, and delete actions", () => {
       "Weekend Movies",
     );
     expect(mocks.revalidatePath).toHaveBeenCalledWith("/lists");
-    expect(mocks.revalidatePath).toHaveBeenCalledWith(`/lists/${listId}`);
-    expect(mocks.revalidatePath).toHaveBeenCalledWith("/library", "layout");
+    expect(mocks.revalidatePath).toHaveBeenCalledWith("/lists/[listId]", "page");
+    expect(mocks.revalidatePath).toHaveBeenCalledWith("/library/[movieId]", "page");
+    expect(mocks.revalidatePath).toHaveBeenCalledTimes(3);
   });
 });
 
 describe("custom-list membership actions", () => {
+  it("loads only safe list choices and sanitizes picker failures", async () => {
+    mocks.getOwnedListChoices.mockResolvedValueOnce([{ id: listId, name: "Weekend Movies" }]);
+    expect(await getBulkListChoicesAction()).toEqual({ lists: [{ id: listId, name: "Weekend Movies" }], error: null });
+    mocks.getOwnedListChoices.mockRejectedValueOnce(new Error("PRIVATE_PROVIDER_RESPONSE"));
+    const result = await getBulkListChoicesAction();
+    expect(result.lists).toEqual([]); expect(result.error).not.toContain("PRIVATE_PROVIDER_RESPONSE");
+  });
+  it("rejects empty selections without any repository call", async () => {
+    const data = new FormData(); data.set("listId", listId);
+    expect((await addMoviesToListAction(initialListActionState, data)).status).toBe("error");
+    expect(mocks.addOwnedMoviesToList).not.toHaveBeenCalled();
+  });
+  it("handles deleted or inaccessible lists without reporting a successful addition", async () => {
+    mocks.addOwnedMoviesToList.mockResolvedValueOnce(mutationResult({ success: false, reason: "not_found", added: 0 }));
+    const data = new FormData(); data.set("listId", listId); data.append("userMovieIds", userMovieId);
+    expect((await addMoviesToListAction(initialListActionState, data)).status).toBe("error");
+    expect(mocks.revalidatePath).not.toHaveBeenCalled();
+  });
+  it("moves only a validated list-card identifier and revalidates list views", async () => {
+    const formData = new FormData();
+    formData.set("listId", listId);
+    formData.set("direction", "up");
+    formData.set("user_id", "browser-supplied-user");
+
+    const result = await moveCustomListAction(
+      initialListActionState,
+      formData,
+    );
+
+    expect(mocks.moveOwnedCustomList).toHaveBeenCalledWith(listId, "up");
+    expect(mocks.moveOwnedCustomList.mock.calls[0]).not.toContain(
+      "browser-supplied-user",
+    );
+    expect(result).toMatchObject({
+      status: "success",
+      message: "List order saved.",
+    });
+    expect(mocks.revalidatePath).toHaveBeenCalledWith("/lists");
+    expect(mocks.revalidatePath).toHaveBeenCalledTimes(1);
+  });
+
+  it("reports list-card order boundaries without treating them as failures", async () => {
+    mocks.moveOwnedCustomList.mockResolvedValue(
+      mutationResult({ moved: false, finalPosition: 1 }),
+    );
+    const formData = new FormData();
+    formData.set("listId", listId);
+    formData.set("direction", "up");
+
+    const result = await moveCustomListAction(
+      initialListActionState,
+      formData,
+    );
+
+    expect(result).toMatchObject({
+      status: "success",
+      message: "This list is already first.",
+    });
+  });
+
   it("passes ordered user_movies IDs to one batch append and reports skips", async () => {
     mocks.addOwnedMoviesToList.mockResolvedValue(
       mutationResult({ requested: 2, matched: 2, added: 1, skipped: 1 }),
@@ -268,8 +397,11 @@ describe("custom-list membership actions", () => {
       message: "1 movie added. 1 already belongs to this list.",
     });
     expect(mocks.revalidatePath).toHaveBeenCalledWith("/lists");
-    expect(mocks.revalidatePath).toHaveBeenCalledWith(`/lists/${listId}`);
-    expect(mocks.revalidatePath).toHaveBeenCalledWith("/library", "layout");
+    expect(mocks.revalidatePath).toHaveBeenCalledWith("/lists/[listId]", "page");
+    expect(mocks.revalidatePath).toHaveBeenCalledWith("/library/[movieId]", "page");
+    expect(mocks.revalidatePath).toHaveBeenCalledWith("/notifications");
+    expect(mocks.revalidatePath).not.toHaveBeenCalledWith("/", "layout");
+    expect(mocks.revalidatePath).toHaveBeenCalledTimes(4);
   });
 
   it("keeps stale multi-add selections atomic and honest", async () => {
@@ -315,7 +447,9 @@ describe("custom-list membership actions", () => {
       status: "success",
       message: "This movie is already first.",
     });
-    expect(mocks.revalidatePath).toHaveBeenCalledWith(`/lists/${listId}`);
+    expect(mocks.revalidatePath).toHaveBeenCalledWith("/lists");
+    expect(mocks.revalidatePath).toHaveBeenCalledWith("/lists/[listId]", "page");
+    expect(mocks.revalidatePath).toHaveBeenCalledTimes(2);
   });
 
   it("removes only a list membership and states that the library movie remains", async () => {
@@ -334,8 +468,10 @@ describe("custom-list membership actions", () => {
       status: "success",
       message: "Removed from this list. The movie remains in your library.",
     });
-    expect(mocks.revalidatePath).toHaveBeenCalledWith(`/lists/${listId}`);
-    expect(mocks.revalidatePath).toHaveBeenCalledWith("/library", "layout");
+    expect(mocks.revalidatePath).toHaveBeenCalledWith("/lists");
+    expect(mocks.revalidatePath).toHaveBeenCalledWith("/lists/[listId]", "page");
+    expect(mocks.revalidatePath).toHaveBeenCalledWith("/library/[movieId]", "page");
+    expect(mocks.revalidatePath).toHaveBeenCalledTimes(3);
   });
 
   it("supports removing all movie-detail memberships with an empty list selection", async () => {
@@ -361,7 +497,31 @@ describe("custom-list membership actions", () => {
       message: "List memberships saved: 0 added, 2 removed.",
     });
     expect(mocks.revalidatePath).toHaveBeenCalledWith("/lists");
-    expect(mocks.revalidatePath).toHaveBeenCalledWith("/library/975");
+    expect(mocks.revalidatePath).toHaveBeenCalledWith("/lists/[listId]", "page");
+    expect(mocks.revalidatePath).toHaveBeenCalledTimes(2);
+  });
+
+  it("refreshes notifications only when movie-detail memberships add a list", async () => {
+    const formData = new FormData();
+    formData.set("userMovieId", userMovieId);
+    formData.append("listIds", listId);
+
+    const result = await setMovieListMembershipsAction(
+      initialListActionState,
+      formData,
+    );
+
+    expect(mocks.setOwnedMovieListMemberships).toHaveBeenCalledWith(
+      userMovieId,
+      [listId],
+    );
+    expect(result).toMatchObject({
+      status: "success",
+      message: "List memberships saved: 1 added, 0 removed.",
+    });
+    expect(mocks.revalidatePath).toHaveBeenCalledWith("/notifications");
+    expect(mocks.revalidatePath).toHaveBeenCalledWith("/", "layout");
+    expect(mocks.revalidatePath).toHaveBeenCalledTimes(4);
   });
 });
 
@@ -399,7 +559,7 @@ describe("custom-list action error safety", () => {
       formData,
     );
     expect(missing.message).toContain(
-      "202607290001_part_13_private_custom_lists.sql",
+      "202609240001_part_18b_priority_and_list_ordering.sql",
     );
 
     mocks.moveOwnedListItem.mockRejectedValueOnce(

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Bell, Database, SlidersHorizontal, UserRound } from "lucide-react";
+import { Bell, CalendarDays, Database, SlidersHorizontal, UserRound } from "lucide-react";
 
 const sections = [
   {
@@ -17,8 +17,14 @@ const sections = [
   {
     href: "/settings/notifications",
     title: "Notifications",
-    description: "Store reminder and summary choices for future delivery.",
+    description: "Choose notification categories, movie reminders, and browser push.",
     icon: Bell,
+  },
+  {
+    href: "/settings/calendar",
+    title: "Calendar",
+    description: "Connect Google Calendar and control outbound schedule sync.",
+    icon: CalendarDays,
   },
   {
     href: "/settings/data",
@@ -33,7 +39,7 @@ export default function SettingsPage() {
     <div>
       <h2 className="text-2xl font-semibold tracking-tight">Choose a settings category</h2>
       <p className="mt-2 max-w-2xl text-muted-foreground">
-        Update your profile and defaults, review future notification choices,
+        Update your profile and defaults, choose how WatchFlow notifies you,
         or manage your private data.
       </p>
 

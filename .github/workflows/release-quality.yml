@@ -70,6 +70,10 @@ jobs:
             <<<"$security_output"; then
             exit 1
           fi
+          psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d postgres \
+            -f supabase/testing/part18a_queue_normalization.sql
+          psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d postgres \
+            -f supabase/testing/part18j_calendar_foundation.sql
 
       - name: Lint
         run: npm run lint
@@ -89,5 +93,5 @@ jobs:
       - name: Install Chrome for public browser checks
         run: npx playwright install --with-deps chrome
 
-      - name: Run public responsive browser checks
-        run: npx playwright test e2e/responsive.spec.ts
+      - name: Run production PWA and public responsive browser checks
+        run: npm run test:release

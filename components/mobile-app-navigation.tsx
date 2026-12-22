@@ -12,13 +12,20 @@ import {
 import { LogoutButton } from "@/components/logout-button";
 import { ThemeSwitcher } from "@/components/theme-switcher";
 import { Button } from "@/components/ui/button";
+import { UserAvatar } from "@/components/artwork/user-avatar";
 
 export function MobileAppNavigation({
   identity,
   email,
+  unreadCount = 0,
+  ownerId,
+  avatarPath,
 }: {
   identity: string;
   email: string | null;
+  unreadCount?: number;
+  ownerId?: string;
+  avatarPath?: string | null;
 }) {
   const pathname = usePathname();
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -91,9 +98,11 @@ export function MobileAppNavigation({
           <AppNavigation
             onNavigate={closeDrawer}
             className="flex-1 overflow-y-auto py-4"
+            unreadCount={unreadCount}
           />
 
           <div className="border-t border-white/10 p-4">
+            <UserAvatar ownerId={ownerId} path={avatarPath} name={identity} email={email} className="mb-3" />
             <p className="break-words text-sm font-medium">{identity}</p>
             {email && email !== identity ? (
               <p className="mt-1 break-all text-xs text-sidebar-muted">

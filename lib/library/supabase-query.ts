@@ -5,10 +5,9 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { LibraryMovieSummary } from "@/lib/movies/types";
 import { readUserPreferences } from "@/lib/settings/supabase-settings";
 import { logSupabaseError } from "@/lib/supabase/error-logging";
-import { createClient } from "@/lib/supabase/server";
+import { getAuthContext } from "@/lib/supabase/auth";
 
 import {
-  AuthenticationRequiredError,
   LibraryAuthorizationError,
   LibraryPersistenceError,
   LibrarySchemaError,
@@ -125,24 +124,18 @@ export async function readOwnedLibraryFacets(client: SupabaseClient) {
 export async function getLibraryPageData(
   rawSearchParams: RawLibrarySearchParams,
 ): Promise<LibraryPageData> {
-  const client = await createClient();
-  const {
-    data: { user },
-    error,
-  } = await client.auth.getUser();
+  const { client, user } = await getAuthContext();
 
-  if (error || !user) {
-    throw new AuthenticationRequiredError();
-  }
-
-  const preferences = await readUserPreferences(client, user.id);
+  const preferencesPromise = readUserPreferences(client, user.id);
+  const facetsPromise = readOwnedLibraryFacets(client);
+  const preferences = await preferencesPromise;
   const parsed = parseLibrarySearchParams(rawSearchParams, {
     defaultLibraryView: preferences.defaultLibraryView,
     moviesPerPage: preferences.moviesPerPage,
   });
   const [page, facets] = await Promise.all([
     queryOwnedLibraryPage(client, parsed.state),
-    readOwnedLibraryFacets(client),
+    facetsPromise,
   ]);
 
   return {

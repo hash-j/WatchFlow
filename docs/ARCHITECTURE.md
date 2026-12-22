@@ -1,5 +1,438 @@
 # WatchFlow Architecture
 
+## Part 18J-D background activation and disconnect reconciliation
+
+Part 18J-D keeps the scheduled-reminder and calendar executors as independent
+bounded HTTP endpoints behind the same strong `WATCHFLOW_SCHEDULER_SECRET`.
+The repository supplies the provider-neutral invocation contract and guarded
+target requirements; no Production cron is configured. External schedules
+must call the two endpoints separately so a failure in one delivery plane does
+not block the other. Database claim/finalize RPCs remain authoritative for
+leases, retries, attempt limits, terminal states, and idempotency.
+
+Calendar disconnect is now desired-state reconciliation rather than immediate
+credential deletion. The server-authenticated request moves the exact owner's
+connection to `disconnect_pending`, disables ordinary sync, and coalesces one
+`connection_cleanup` job per known source. Existing leases delay replacement
+cleanup so an in-flight deterministic upsert cannot race behind a premature
+delete. Claims serialize cleanup per connection and accept only the exact
+deterministic WatchFlow event ID; an inconsistent mapping becomes a sanitized
+terminal error and is never sent to Google.
+
+The executor deletes each exact provider event, treats 404/410 as converged,
+and removes the matching mapping through exact-lease finalization. A narrow
+service-role-only predicate identifies the final leased cleanup. Only then is
+the refresh grant revoked; unconfirmed revocation becomes bounded retryable
+work. The final successful cleanup cascades the encrypted credential and local
+connection. Revoked authorization preserves `disconnect_pending` plus safe
+error metadata. Reauthorizing the same Google subject replaces the credential
+and resumes cleanup without enabling sync; a different subject fails closed.
+
+Normal application reads and mutations retain their authenticated SSR/RLS
+boundaries. The background client still performs no generic table operation.
+Its only calendar RPC surface is bounded claim, exact finalize, owner-bound
+credential rotation, and the exact-lease final-cleanup predicate.
+
+Operational responses contain aggregate counters or fixed safe errors only.
+Owner-readable connection/job metadata provides terminal failure visibility;
+no admin dashboard, generic worker, email channel, weekly summary, inbound
+calendar sync, new OAuth scope, or Production activation is introduced. See
+`docs/BACKGROUND_EXECUTORS.md` for the external scheduler contract.
+
+## Part 18J-C Google Calendar event synchronization
+
+Part 18J-C turns the provider-neutral desired-state queue into a bounded,
+server-only Google Calendar transport. The internal
+`POST /api/internal/calendar/sync` endpoint reuses the strong
+`WATCHFLOW_SCHEDULER_SECRET` because it belongs to the same manually invoked,
+trusted background-execution plane as Part 18I. Missing, weak, or incorrect
+authorization fails before a privileged client is created; no external cron
+is configured.
+
+```text
+authorized internal request
+  -> service-role-only bounded claim RPC revalidates owner/connection/source
+  -> decrypt refresh credential with owner-bound AAD in server memory
+  -> exchange it for an in-memory Google access token
+  -> optionally persist an explicitly rotated refresh credential via one
+     owner-and-connection-bound replacement RPC
+  -> update deterministic event ID, or create it if absent; delete by mapping
+  -> exact lease/source-version finalize RPC reconciles mapping and retry state
+```
+
+The executor performs no direct table operation and can call only the claim,
+finalize, and credential-replacement RPCs. The replacement RPC changes only
+the encrypted credential envelope and its timestamp; it cannot enable a paused
+connection or modify account metadata. Paused and disconnect-pending
+connections are excluded before claim. Reconnect-required connections are
+terminalized by the existing claim contract without contacting Google.
+
+Google access tokens are never persisted. Event upserts first update the
+deterministic caller-supplied event ID, insert that same ID only after a 404,
+and resolve a create conflict by updating the same ID. This makes retries after
+uncertain outcomes converge without enumeration or duplication. Only mapped
+events are deleted, and provider 404 is success-equivalent. HTTP 429, 5xx, and
+bounded network failures use existing bounded retries; revoked credentials
+become reconnect-required; other provider rejections are terminal and all
+errors are sanitized.
+
+Event start/end values preserve the exact `scheduled_for` instant while also
+sending the saved IANA `schedule_timezone`; runtime determines the end instant.
+The payload contains the movie title, minimal WatchFlow context, and private
+deterministic source/version metadata. Inbound sync, calendar enumeration,
+multiple calendars/providers, external cron, and Production activation remain
+outside Part 18J-C.
+
+## Part 18J-B Google Calendar OAuth and connection management
+
+Part 18J-B adds the authenticated connection lifecycle but deliberately does
+not send calendar event requests. `/api/calendar/google/start` validates a
+fresh Supabase user, creates independent high-entropy state/binding/PKCE
+values, stores only SHA-256 hashes through a narrow server-only RPC, and sets
+the binding plus PKCE verifier in an HttpOnly, SameSite=Lax, callback-scoped
+cookie. The callback atomically consumes the owner-bound, expiring state before
+exchanging the code and accepting a verified Google identity.
+
+The access token is used only to read Google OpenID user info and is never
+persisted. The refresh token is encrypted using AES-256-GCM with a fresh nonce,
+an authentication tag, key version, and owner-bound additional authenticated
+data. Only ciphertext is sent to the database. Connection metadata remains
+owner-readable under the Part 18J-A RLS policy; credentials and OAuth state
+have no browser policy or grants.
+
+The service-role client is limited to named OAuth state, connection credential,
+and disconnect RPCs after a fresh authenticated user check. The only normal
+user mutation is an authenticated RPC that derives ownership from `auth.uid()`
+to pause or enable sync. Disconnect attempts provider revocation server-side,
+then authoritatively removes the local connection and cascaded credential.
+Part 18J-C implements outbound primary-calendar event transport and queue
+execution; no Google Calendar event API call occurred in Part 18J-B.
+
+## Part 18J-A calendar synchronization foundation
+
+Part 18J-A establishes contracts only for the approved Google Calendar MVP:
+WatchFlow to Google, the connected account's primary calendar, and one event
+per eligible scheduled `user_movies` row. It does not add OAuth routes, Google
+transport, settings UI, inbound synchronization, multiple accounts/calendars,
+or a deployed executor.
+
+```text
+owned schedule/status change
+  -> security-definer trigger derives owner and opaque source key
+  -> desired operation/version coalesces into one calendar_sync_jobs row
+
+trusted Part 18J-C executor
+  -> service-role-only bounded claim RPC (SKIP LOCKED + lease)
+  -> decrypt credential in server memory and call provider adapter
+  -> service-role-only exact lease/version finalize RPC
+  -> reconcile event mapping or bounded retry/terminal state
+```
+
+The queue records desired state rather than an append-only event log. A newer
+schedule version replaces older unclaimed work for the same connection/source;
+an identical enqueue preserves its current lease or terminal result. Claiming
+rechecks the live schedule, connection state, and exact source version. The
+finalizer accepts only an exact, unexpired lease token and source version, so a
+stale worker cannot overwrite newer desired state. Provider event IDs are
+deterministic and mappings retain the opaque source key after a `user_movies`
+row is deleted, allowing a later provider cleanup.
+
+Authenticated users can read only their connection metadata, event mappings,
+and job status through RLS. They cannot directly write provider state. The
+credential relation has no anon/authenticated policy or grant and stores only
+an encrypted refresh-token envelope; access tokens are not persisted. The
+Part 18J-A exposed only calendar claim/finalize to service role. Part 18J-C
+adds the separately approved owner-bound credential-replacement RPC for token
+rotation. There remains no generic table API or Production configuration.
+
+## Part 18I scheduled reminder execution
+
+Part 18I adds one narrow background use case: a reminder before an owned movie's
+existing `scheduled_for` instant. Database notifications remain the source of
+truth. There is no browser scheduler, email, weekly summary, external cron
+configuration, or general-purpose job runner.
+
+```text
+owned scheduled user_movie / reminder preference change
+  -> trigger synchronizes one deterministic owner job
+
+authorized POST /api/internal/notifications/scheduled-reminders
+  -> separate scheduler bearer secret (fail closed)
+  -> server-only Supabase secret client
+  -> service-role-only bounded claim RPC (SKIP LOCKED + lease)
+  -> recheck owner, schedule version, future instant, reminder preference
+  -> deterministic durable notification (source of truth)
+  -> if push enabled: claim per-subscription delivery rows
+  -> existing bounded Web Push adapter
+  -> service-role-only finalize RPC (delivered/retry/skipped/failed)
+```
+
+The privileged TypeScript client is isolated in `lib/supabase/background.ts`
+and is consumed only by the scheduled-reminder executor. That executor performs
+no direct table operations: it can call only the Part 18I claim/finalize RPCs.
+Normal pages, Server Actions, producers, notification reads, preference writes,
+and subscription flows continue to use authenticated SSR clients and unchanged
+RLS. The internal endpoint requires the distinct
+`WATCHFLOW_SCHEDULER_SECRET`; missing, weak, or invalid authorization returns
+401 before the background client is constructed.
+
+The schedule version key includes the owner relationship ID, absolute
+microsecond instant, stored IANA timezone, and reminder offset. It deterministically
+derives the notification ID and each subscription-delivery ID. Claims are
+bounded to 25 jobs and 20 deliveries per job, use `FOR UPDATE SKIP LOCKED`, and
+lease for 30–300 seconds. Jobs allow at most five claims; subscription delivery
+allows at most three attempts with bounded database backoff. Confirmed 404/410
+subscriptions are removed. HTTP 429/5xx and missing VAPID configuration retry;
+ambiguous transport/expired-lease outcomes stop rather than risk duplicate push.
+Deleted owners/movies cascade safely, while changed schedules and disabled
+reminders become explicit skipped states.
+
+## Part 18H notification center experience
+
+Part 18H keeps the durable `notifications` row as the user-visible source of
+truth while adding category decisions and richer presentation at the existing
+trusted producer boundary.
+
+```text
+authenticated movie/list/import event
+  -> fresh auth.getUser() must match verified event owner
+  -> owner category preference read through SSR client + RLS
+  -> enabled: fixed producer persists notification -> Part 18F dispatcher
+  -> disabled/read failure: no notification or push; user mutation stays valid
+
+/notifications
+  -> authenticated bounded feed + unread count
+  -> category label + optional movie poster + internal contextual action
+  -> owner-only mark-one / mark-all security-invoker RPCs
+```
+
+The four categories are `movie_status`, `watch_next`, `custom_lists`, and
+`imports`. Their settings affect both durable in-app creation and the derived
+push attempt. Defaults are enabled so applying the migration preserves existing
+behavior. The browser submits booleans but never an owner ID; the Server Action
+uses the freshly authenticated settings session and existing owner RLS.
+
+Movie-related notification metadata includes a server-read title and optional
+TMDB poster path. The push payload maps that path through the fixed TMDB image
+origin and includes a server-generated action URL with notification/source
+context. Center links use the same internal URL builder. The service worker
+revalidates a single-slash, no-backslash, same-origin route before focusing or
+opening a WatchFlow window; malformed or external values fall back to
+`/notifications`.
+
+No email, scheduler, background delivery worker, service-role client, generic
+notification action, or client-side sender is introduced. The existing PWA
+service worker display/click handler is enhanced, but no new worker or
+background lifecycle is added.
+
+## Part 18G notification trigger integration
+
+Part 18G makes each existing fixed-payload notification producer the only
+delivery trigger. Application mutation adapters first commit their normal
+owner-scoped change, then invoke the appropriate producer. The producer first
+persists the deterministic in-app notification and invokes the dispatcher only
+when that insert returns a newly created row.
+
+```text
+successful authenticated mutation
+  -> trusted event-specific producer
+  -> deterministic notifications upsert
+  -> newly created row? yes -> Part 18F dispatcher -> Web Push
+                      no  -> stop (duplicate event)
+```
+
+This chain applies to Scheduled to Watching, Watching to Watched, entry into
+Watch Next, and new custom-list memberships. Unsupported status changes, Watch
+Next reorder/priority/removal, and custom-list removal/reorder do not enter the
+producer path.
+
+The durable notification row is the source of truth. Delivery is a
+best-effort side effect after persistence: dispatcher rejection, provider
+failure, missing VAPID configuration, or subscription failure cannot roll back
+the row or fail the originating mutation. The dispatcher independently derives
+the current user from fresh server Auth and accepts no owner identifier.
+Deterministic notification IDs plus conflict-ignore insertion provide the
+single delivery gate; there is no second trigger, client sender, outbox,
+worker, scheduler, or service-role path.
+
+## Part 18F request-driven notification delivery
+
+Part 18F connects the existing trusted notification producers to the browser
+Push API without adding asynchronous infrastructure. Delivery begins only after
+the deterministic in-app notification insert reports that a new row was
+created. Duplicate producer attempts therefore do not send duplicate pushes.
+
+```text
+authenticated application event
+  -> trusted fixed-payload notification producer
+  -> durable notifications row newly created
+  -> dispatcher re-verifies auth.getUser()
+  -> owner preference + owner push_subscriptions via SSR client and RLS
+  -> server-only Web Push adapter signs with VAPID
+  -> browser push service -> existing service-worker push handler
+```
+
+The dispatcher accepts notification presentation data but no user ID. It
+derives the current owner from the fresh Auth response, explicitly filters both
+subscription reads and cleanup writes by that owner, and relies on the existing
+RLS policies. It never constructs an admin/service-role client. The existing
+secret client remains limited to the fixed-payload notification producer insert
+described in the repository security guidance.
+
+`web-push` is isolated behind `lib/push/web-push-adapter.ts`. The browser-visible
+public VAPID key is paired with `VAPID_PRIVATE_KEY` and `VAPID_SUBJECT` only in
+that server-only module. A missing signing configuration skips/fails delivery
+safely and does not expose configuration details or invalidate a subscription.
+
+Each request fans out to the owner's current subscriptions. An expiration time
+already in the past is cleaned up without a send. HTTP 404/410 responses from a
+push service mark only that exact subscription permanently invalid; transient
+and unknown failures are retained. One failing subscription does not stop later
+subscriptions. The in-app row and originating application mutation remain
+successful regardless of push outcome.
+
+This is deliberately synchronous and event-driven. It adds no outbox, worker,
+scheduler, retry queue, cron, background job, client-side sender, email, or
+background sync.
+
+## Part 18E browser push subscription boundary
+
+Part 18E adds subscription infrastructure, not notification delivery. The
+settings Server Component reads the owner preference under the existing SSR/RLS
+boundary and passes only the public VAPID application-server key to an explicit
+Client Component. The browser asks for permission only after a button press,
+uses the already-registered service worker, and returns its native subscription
+to a Server Action.
+
+```text
+user gesture -> Notification permission -> PushManager.subscribe(public VAPID key)
+             -> fresh server auth.getUser() -> security-invoker save RPC
+             -> auth.uid()-owned subscription + enabled preference
+
+disable -> fresh server auth.getUser() -> owner-only disable RPC
+        -> delete that owner's stored subscriptions -> browser unsubscribe
+```
+
+The browser never sends a user ID. `push_subscriptions` is RLS-protected for all
+operations, and the RPCs derive ownership from `auth.uid()`. The application
+uses the authenticated SSR client and contains no service-role/admin path for
+subscriptions. Endpoints and Push API keys are private owner data.
+
+The service worker's push handler is a display boundary only. It accepts a
+bounded title/body, uses fixed local icons, and permits only an internal
+single-slash action path. Notification clicks focus or open a same-origin
+window. Push payloads, private pages, Supabase responses, and sessions are never
+cached. A public VAPID key is supported for browser subscription; private-key
+signing and delivery intentionally do not exist in this milestone. There is no
+scheduler, delivery worker, background sync, email, or weekly-summary behavior.
+
+## Part 18D installable PWA and offline-shell boundary
+
+Part 18D adds a progressive, installable web-app shell without changing the
+authentication or private-data architecture. `app/manifest.ts` supplies the
+typed web manifest, root metadata supplies install/icon hints, and a small
+Client Component registers the root-scoped public service worker after load.
+The manifest's protected `/dashboard` start URL still passes through the normal
+Supabase authentication boundary while the manifest, icons, worker, and generic
+offline document remain public static resources.
+
+The service worker has a deliberately narrow cache contract:
+
+```text
+precache: /offline.html + public WatchFlow icons
+runtime cache: /_next/static/* + /icons/* + /favicon.ico
+navigation: network only -> generic offline.html on network failure
+everything else: network only, never written to Cache Storage
+```
+
+Consequently, rendered pages and route responses containing private library,
+movie, notification, preference, or session data are never cached. Cross-origin
+requests, including Supabase Auth and data traffic, are ignored by the worker.
+The offline shell contains no personalized content and offers only a retry link.
+There are no push events, background sync, offline writes, mutation queues, or
+notification workers in this foundation.
+
+`proxy.ts` excludes only the public PWA asset paths from cookie refresh; all
+authenticated application routes retain the existing proxy, server-verified
+identity, SSR client, and RLS model. The worker script is explicitly revalidated
+by HTTP caches so updates are discovered without making private responses
+cacheable.
+
+## Part 18C-1 in-app notification foundation
+
+Part 18C-1 introduces only private in-app system notifications. It does not
+introduce email, scheduled delivery, a worker, weekly summaries, or push
+notifications. `/notifications` is rendered inside the authenticated App Router
+shell and reads through the cookie-bound Supabase client under RLS.
+
+The authenticated layout reuses its request-scoped verified claims and client
+to count unread rows once. That count is passed through `AppShell` to the shared
+desktop/mobile navigation and is capped visually at `99+`. A count failure is
+logged with the existing redacted database logger and degrades to zero so an
+optional badge cannot make the entire authenticated application unavailable.
+The feed itself is a bounded newest-first read and surfaces a controlled load
+failure.
+
+```text
+authenticated shell -> owner-scoped unread count -> shared navigation badge
+
+/notifications -> getAuthContext() -> owner-scoped notifications SELECT + RLS
+mark-read form -> validated UUID -> fresh auth.getUser()
+               -> security-invoker RPC deriving auth.uid() -> RLS UPDATE
+               -> synchronous feed + layout revalidation
+```
+
+The database accepts only the `system` notification type in this milestone.
+Authenticated clients have no notification INSERT or DELETE privilege. System
+row creation is limited to fixed-payload server-only producers after a freshly
+verified authenticated event. Users receive table SELECT and `read_at`-only
+UPDATE privileges, while ownership policies and the two RPCs keep ordinary
+mutations scoped to `auth.uid()`. Browser actions never accept an owner ID or
+notification content.
+
+The first producer is CSV Import V2 completion. The Client Component supplies
+only a per-upload UUID and final-batch marker to the existing import Server
+Action. After a verified final batch returns no failed rows, the action passes
+its fresh `getUser()` ID to the server-only notification service. The service
+constructs fixed system copy and a `/library` action, then inserts through the
+narrow trusted server client. A SHA-256-derived UUID over the verified user and
+completion UUID is the primary key; conflict-ignore insertion makes a retry of
+the same completion idempotent and includes the owner in the identity. No
+generic creation Server Action or authenticated RPC exists. A producer failure
+does not misreport already-persisted movie rows as failed; it adds a controlled
+batch warning instead.
+
+Movie status mutations are the next trusted producers. The authenticated
+management adapters capture an owner-scoped pre-mutation snapshot through the
+signed-in user's Supabase client, run the existing atomic status mutation, and
+only then invoke the server-only producer for Scheduled to Currently Watching,
+Currently Watching to Watched, or entry into Watch Next. Direct movie-details
+and bulk status flows share this boundary. The browser supplies neither an
+owner nor notification content.
+
+Each transition ID hashes the verified owner, `user_movies` ID, transition
+event, and pre-transition `updated_at` value. This collapses retries and
+concurrent delivery of the same transition without suppressing a later genuine
+cycle. Producer failures do not turn an already-committed library mutation into
+a false failure. Successful actions synchronously revalidate notification views
+so the shell badge and feed reflect the event on the next render.
+
+Custom-list membership additions are also trusted producers. Both the
+list-detail batch picker and movie-detail membership form freshly authenticate
+inside the list adapter. Before the existing atomic RPC, the adapter reads the
+owned lists, owned library movies, and current memberships through the signed-in
+Supabase client. After a successful RPC, it resolves only the newly created
+`list_movies` rows and passes their server-created IDs plus server-read names to
+the notification service. Removal and reorder functions never invoke this path.
+
+The custom-list notification ID hashes the verified owner and `list_movies.id`.
+This suppresses duplicate delivery for one membership while allowing a later
+real remove-and-readd cycle to notify because the database creates a new
+membership ID. The service fixes the notification type, title, action path, and
+metadata source; browser fields cannot choose notification content or owner.
+Watch Next remains event-specific in the movie-status producer, so queue
+priority, reorder, and removal mutations remain silent.
+
 ## Part 15.5C discoverability architecture
 
 `components/app-navigation.tsx` is the single authenticated navigation source

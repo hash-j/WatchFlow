@@ -5,14 +5,25 @@ import { AppNavigation } from "@/components/app-navigation";
 import { LogoutButton } from "@/components/logout-button";
 import { MobileAppNavigation } from "@/components/mobile-app-navigation";
 import { ThemeSwitcher } from "@/components/theme-switcher";
+import { UserAvatar } from "@/components/artwork/user-avatar";
 
 type AppShellProps = {
   children: React.ReactNode;
   email: string | null;
   profileName: string | null;
+  unreadNotificationCount?: number;
+  ownerId?: string;
+  avatarPath?: string | null;
 };
 
-export function AppShell({ children, email, profileName }: AppShellProps) {
+export function AppShell({
+  children,
+  email,
+  profileName,
+  unreadNotificationCount = 0,
+  ownerId,
+  avatarPath,
+}: AppShellProps) {
   const identity = profileName ?? email ?? "WatchFlow member";
 
   return (
@@ -31,9 +42,14 @@ export function AppShell({ children, email, profileName }: AppShellProps) {
             </Link>
           </div>
 
-          <AppNavigation className="flex-1 overflow-y-auto" />
+          <AppNavigation
+            key={`desktop-notifications-${unreadNotificationCount}`}
+            className="flex-1 overflow-y-auto"
+            unreadCount={unreadNotificationCount}
+          />
 
           <div className="border-t border-white/10 p-4">
+            <UserAvatar ownerId={ownerId} path={avatarPath} name={profileName} email={email} className="mb-3" />
             <p className="break-words text-sm font-medium">{identity}</p>
             {profileName && email ? (
               <p className="break-all text-xs text-sidebar-muted">{email}</p>
@@ -47,7 +63,14 @@ export function AppShell({ children, email, profileName }: AppShellProps) {
       </aside>
 
       <div className="min-w-0">
-        <MobileAppNavigation identity={identity} email={email} />
+        <MobileAppNavigation
+          key={`mobile-notifications-${unreadNotificationCount}`}
+          identity={identity}
+          email={email}
+          unreadCount={unreadNotificationCount}
+          ownerId={ownerId}
+          avatarPath={avatarPath}
+        />
         <main className="min-w-0 px-4 py-6 sm:px-6 sm:py-8 lg:px-8 lg:py-10">
           {children}
         </main>

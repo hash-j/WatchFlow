@@ -2,8 +2,6 @@
 
 import "server-only";
 
-import { revalidatePath } from "next/cache";
-
 import type { LibraryActionState } from "@/lib/library/action-state";
 import {
   LibraryAuthorizationError,
@@ -16,30 +14,20 @@ import {
 import {
   moveLibraryQueueMovie,
   scheduleLibraryMovie,
+  setLibraryWatchNextPriority,
   updateLibraryMovie,
 } from "@/lib/library/management";
+import { getWatchNextPriorityLabel } from "@/lib/library/watch-next-priority";
 import { createSupabaseManagementDependencies } from "@/lib/library/supabase-management";
+import {
+  revalidateLibraryDerivedViews,
+  revalidateNotificationViews,
+  revalidateQueueViews,
+} from "@/lib/revalidation/private-data";
 
 function getString(formData: FormData, key: string) {
   const value = formData.get(key);
   return typeof value === "string" ? value : "";
-}
-
-function revalidateMovieViews() {
-  revalidatePath("/dashboard");
-  revalidatePath("/library", "layout");
-  revalidatePath("/statistics");
-  revalidatePath("/watch-next");
-  revalidatePath("/schedule");
-  revalidatePath("/lists", "layout");
-  revalidatePath("/picker");
-  revalidatePath("/recommendations");
-}
-
-function revalidateMovieDetail(movieId: string) {
-  if (/^[a-zA-Z0-9-]{1,64}$/.test(movieId)) {
-    revalidatePath(`/library/${movieId}`);
-  }
 }
 
 function getActionErrorMessage(error: unknown) {
@@ -87,8 +75,8 @@ export async function updateMovieAction(
       return { status: "error", message: "That library item was not found." };
     }
 
-    revalidateMovieDetail(getString(formData, "movieId"));
-    revalidateMovieViews();
+    revalidateLibraryDerivedViews({ movieDetails: false });
+    revalidateNotificationViews();
     return { status: "success", message: "Movie details saved." };
   } catch (error) {
     return { status: "error", message: getActionErrorMessage(error) };
@@ -113,8 +101,37 @@ export async function moveQueueMovieAction(
       };
     }
 
-    revalidateMovieViews();
+    revalidateQueueViews();
     return { status: "success", message: "Queue order updated." };
+  } catch (error) {
+    return { status: "error", message: getActionErrorMessage(error) };
+  }
+}
+
+export async function setQueueMoviePriorityAction(
+  _previousState: LibraryActionState,
+  formData: FormData,
+): Promise<LibraryActionState> {
+  try {
+    const priority = formData.get("priority");
+    const updated = await setLibraryWatchNextPriority(
+      getString(formData, "libraryId"),
+      priority,
+      createSupabaseManagementDependencies(),
+    );
+
+    if (!updated) {
+      return {
+        status: "error",
+        message: "That movie is no longer in your Watch Next queue.",
+      };
+    }
+
+    revalidateQueueViews();
+    return {
+      status: "success",
+      message: `Priority set to ${getWatchNextPriorityLabel(Number(priority))}. Queue reordered.`,
+    };
   } catch (error) {
     return { status: "error", message: getActionErrorMessage(error) };
   }
@@ -140,8 +157,7 @@ export async function scheduleMovieAction(
       return { status: "error", message: "That library item was not found." };
     }
 
-    revalidateMovieDetail(scheduled.movieId);
-    revalidateMovieViews();
+    revalidateLibraryDerivedViews({ movieDetails: false });
     return { status: "success", message: "Movie scheduled." };
   } catch (error) {
     return { status: "error", message: getActionErrorMessage(error) };
