@@ -1,12 +1,38 @@
 # WatchFlow Project Context
 
 Last updated: 2026-12-23
-Last updated by: Claude Code / Production database migration to v1 schema
+Last updated by: Claude Code / v1 Production deployment
 Purpose: Canonical project handoff and single source of truth for coding agents  
 Current phase: Movies-only WatchFlow v1.0 release. Series/TV and payments deferred. Reminder gate PASSED (owner-observed 2026-11-10). Production database now carries the full v1 schema; the Production deployment itself has not been made.
-Current branch: `codex/part-18-production-operations`.
-Current status: watchflow-production (pupzjbtjxtswslagxrbk) is at 30/30 migrations, latest 202611020002, verified after a full pg_dump backup. Vercel Production holds 13 of 15 environment variable names; the two Google Calendar OAuth values are still absent and fail lazily. Remaining: merge to `production`, deploy, smoke test, then create the QStash Production schedules paused. Both QStash schedules remain paused.
+Current branch: `production` (merged from `codex/part-18-production-operations`).
+Current status: WatchFlow v1 is DEPLOYED to Production. watchflow-production is at 30/30 migrations; the `production` branch is at 9409771 and the Vercel Production deployment reports Ready. Smoke tests pass: public routes 200, /auth/sign-up not 404, /dashboard and /settings redirect to /auth/login, both internal scheduler endpoints return 401 unauthenticated and with a bad bearer, and no server-only secret appears in 703KB of live browser JS. Remaining: create the two QStash Production schedules (paused), and supply the two Google Calendar OAuth values. Both existing QStash schedules remain paused.
 This document records repository evidence, not assumptions about an uninspected Supabase project. Verify relevant statements against current code and update only affected sections after each milestone.
+
+## 2026-12-23 — WatchFlow v1 deployed to Production
+
+- Merged `codex/part-18-production-operations` into `production` (49 commits, no
+  conflicts) and pushed; merge commit 9409771. Pre-merge checks: ESLint clean,
+  `tsc --noEmit` clean, 150 test files / 1260 tests passed. The local production
+  build still cannot run, because Windows Application Control blocks the Next SWC
+  binary; Vercel built it server-side in 2m and the deployment reports Ready.
+- `vercel.json` on `production` carries no cron declarations; QStash remains the
+  only scheduler trigger.
+- Live smoke tests on https://watchflow-movies.vercel.app: `/`, `/auth/login`,
+  `/auth/sign-up`, `/auth/forgot-password` and `/privacy` all returned 200;
+  `/auth/sign-up` does not 404; `/dashboard` and `/settings` redirect to
+  `/auth/login` when signed out.
+- Scheduler auth verified live: POST to both
+  `/api/internal/notifications/scheduled-reminders` and `/api/internal/calendar/sync`
+  returns 401 with no bearer and with a wrong bearer.
+- Client secret exposure check against the deployed bundles: 11 bundles, 703,812
+  bytes scanned, zero hits for SUPABASE_SECRET_KEY, TMDB_READ_ACCESS_TOKEN,
+  VAPID_PRIVATE_KEY, GOOGLE_CALENDAR_CLIENT_SECRET, CALENDAR_TOKEN_ENCRYPTION_KEY,
+  WATCHFLOW_SCHEDULER_SECRET, service_role, sbp_ or sb_secret.
+- Not done: the two QStash Production schedules are not created, so no scheduler is
+  active and scheduled reminders do not yet fire in Production. The two Google
+  Calendar OAuth values are still absent, so Calendar reports itself unconfigured.
+- Next: create the reminder and calendar QStash Production schedules paused, then
+  activate only after an owner-observed acceptance run.
 
 ## 2026-12-23 — Production database migrated to the v1 schema
 
