@@ -1,12 +1,31 @@
 # WatchFlow Project Context
 
 Last updated: 2026-12-23
-Last updated by: Claude Code / Production reminder gate passed
+Last updated by: Claude Code / Production reminder scheduler activated
 Purpose: Canonical project handoff and single source of truth for coding agents  
-Current phase: Movies-only WatchFlow v1.0 release. Series/TV and payments deferred. Reminder gate PASSED (owner-observed 2026-11-10). Production database now carries the full v1 schema; the Production deployment itself has not been made.
+Current phase: Movies-only WatchFlow v1.0 is LIVE in Production with reminders running. Series/TV and payments remain deferred. Next planned work is the v1.1 UI/UX rebuild, then a mobile app.
 Current branch: `production` (merged from `codex/part-18-production-operations`).
-Current status: WatchFlow v1 is DEPLOYED to Production and the Production reminder gate has PASSED owner-observed. A real owner-scheduled movie produced a job that reached `push_delivered` at 21:45:02Z with one delivery and one notification, and Hashim confirmed the browser push on screen. All four QStash schedules are PAUSED (active count 0), so reminders do not fire until a schedule is deliberately resumed. Remaining: decide whether to activate the Production schedules permanently; supply the two Google Calendar OAuth values; and the planned v1.1 UI/UX rebuild.
+Current status: WatchFlow v1 is LIVE and fully operational. The Production reminder gate passed owner-observed, and `watchflow-prod-reminders` is now ACTIVE at a one-minute cadence, confirmed ticking with state SUCCESS. `watchflow-prod-calendar` and both dev schedules remain paused. Remaining: the two Google Calendar OAuth values before the calendar schedule is activated, and the planned v1.1 UI/UX rebuild.
 This document records repository evidence, not assumptions about an uninspected Supabase project. Verify relevant statements against current code and update only affected sections after each milestone.
+
+## 2026-12-23 — Production reminder scheduler ACTIVATED
+
+- `watchflow-prod-reminders` resumed permanently at 21:50:08Z after the
+  owner-observed gate passed. Verified live from the schedule object:
+  `isPaused: false`, `cron: * * * * *`, `lastScheduleTime` 21:54:00.007Z,
+  `lastScheduleStates: SUCCESS`, `nextScheduleTime` 21:55:00Z.
+- Scheduled reminders now fire in Production without further intervention.
+- `watchflow-prod-calendar` stays PAUSED deliberately: the Google Calendar OAuth
+  values are absent, so it has nothing to sync and would only log empty runs.
+  Activate it only after those values are configured and a calendar gate passes.
+- Both dev schedules remain paused.
+- Note on verification: the QStash `/v2/events` endpoint returned zero entries for
+  the production URL even while ticks were demonstrably firing, so it is not a
+  reliable liveness check here. Read `lastScheduleTime` and `lastScheduleStates`
+  from `/v2/schedules/{id}` instead.
+- Side benefit: a one-minute scheduler keeps watchflow-production warm, which
+  addresses the Supabase inactivity-pause problem that prompted the Neon question.
+  The dev project paused because its scheduler was deliberately paused.
 
 ## 2026-12-23 — Production reminder acceptance run PASSED (owner-observed)
 
