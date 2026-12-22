@@ -497,8 +497,8 @@ export function ImportWizard() {
                 active
                   ? "border-primary bg-primary text-primary-foreground"
                   : complete
-                    ? "border-emerald-300 bg-emerald-50 text-emerald-900"
-                    : "bg-card text-muted-foreground"
+                    ? "border-emerald-300 bg-emerald-50 text-emerald-900 dark:border-emerald-900 dark:bg-emerald-950 dark:text-emerald-100"
+                    : "depth text-muted-foreground"
               }`}
             >
               {complete ? <Check className="size-4" aria-hidden="true" /> : <Icon className="size-4" aria-hidden="true" />}

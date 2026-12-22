@@ -185,20 +185,13 @@
     position: relative;
     background-color: hsl(var(--depth-1));
     border: 1px solid hsl(var(--depth-edge));
-    box-shadow: var(--depth-shadow);
-  }
-
-  /* The lit top edge. This is what sells elevation on dark. */
-  .glass::before,
-  .glass-solid::before,
-  .depth::before {
-    content: "";
-    position: absolute;
-    inset-inline: 0;
-    top: 0;
-    height: 1px;
-    background-color: hsl(var(--depth-hairline));
-    pointer-events: none;
+    /* The lit top edge, which is what sells elevation on dark, is drawn as
+       an INSET shadow rather than a pseudo-element: an inset shadow is
+       clipped by border-radius, so it follows the panel's rounded corners.
+       A ::before strip is not clipped and runs past them. */
+    box-shadow:
+      var(--depth-shadow),
+      inset 0 1px 0 0 hsl(var(--depth-hairline));
   }
 
   /* The surface a nested set of panels sits on, so they read as raised
@@ -235,7 +228,9 @@
   .depth-press:focus-within {
     background-color: hsl(var(--depth-2));
     border-color: hsl(var(--depth-edge-hover));
-    box-shadow: var(--depth-shadow-hover);
+    box-shadow:
+      var(--depth-shadow-hover),
+      inset 0 1px 0 0 hsl(var(--depth-hairline));
   }
 
   /* Reserved for the one tile that is the point of a screen. */

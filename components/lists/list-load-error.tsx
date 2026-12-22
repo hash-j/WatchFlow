@@ -29,7 +29,7 @@ export function getSafeListLoadError(error: unknown) {
 export function ListLoadError({ message }: { message: string }) {
   return (
     <div
-      className="rounded-xl border border-destructive/40 bg-card p-6 text-center shadow-sm"
+      className="glass rounded-xl border-destructive/40 p-6 text-center"
       role="alert"
     >
       <AlertTriangle
