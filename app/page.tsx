@@ -27,8 +27,8 @@ const features = [
 
 export default function Home() {
   return (
-    <main className="min-h-svh bg-background">
-      <nav className="border-b bg-background/90">
+    <main className="app-ambient min-h-svh bg-background">
+      <nav className="glass glass-hairline sticky top-0 z-30 rounded-none border-x-0 border-t-0">
         <div className="mx-auto flex min-h-16 max-w-6xl flex-wrap items-center justify-between gap-2 px-4 py-2 sm:px-6">
           <Link href="/" className="font-semibold tracking-tight">
             WatchFlow
@@ -70,7 +70,7 @@ export default function Home() {
 
         <div className="grid gap-4">
           {features.map(({ title, description, icon: Icon }) => (
-            <div key={title} className="rounded-xl glass glass-hairline p-5">
+            <div key={title} className="glass glass-hairline glass-lift rounded-xl p-5">
               <span className="grid size-9 place-items-center rounded-lg bg-rating text-rating-foreground">
                 <Icon className="size-4" aria-hidden="true" />
               </span>
