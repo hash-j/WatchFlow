@@ -1,14 +1,14 @@
 # WatchFlow Project Context
 
 Last updated: 2026-12-23
-Last updated by: Claude Code / Production reminder acceptance run
+Last updated by: Claude Code / Production reminder gate passed
 Purpose: Canonical project handoff and single source of truth for coding agents  
 Current phase: Movies-only WatchFlow v1.0 release. Series/TV and payments deferred. Reminder gate PASSED (owner-observed 2026-11-10). Production database now carries the full v1 schema; the Production deployment itself has not been made.
 Current branch: `production` (merged from `codex/part-18-production-operations`).
-Current status: WatchFlow v1 is DEPLOYED to Production and the Production reminder path has now fired end to end. A real owner-scheduled movie produced a job that reached `push_delivered` on the 21:45Z tick with one delivery and one notification. All four QStash schedules are PAUSED again (active count 0), so nothing fires until a schedule is deliberately resumed. Remaining: decide whether to activate the Production schedules permanently, and supply the two Google Calendar OAuth values.
+Current status: WatchFlow v1 is DEPLOYED to Production and the Production reminder gate has PASSED owner-observed. A real owner-scheduled movie produced a job that reached `push_delivered` at 21:45:02Z with one delivery and one notification, and Hashim confirmed the browser push on screen. All four QStash schedules are PAUSED (active count 0), so reminders do not fire until a schedule is deliberately resumed. Remaining: decide whether to activate the Production schedules permanently; supply the two Google Calendar OAuth values; and the planned v1.1 UI/UX rebuild.
 This document records repository evidence, not assumptions about an uninspected Supabase project. Verify relevant statements against current code and update only affected sections after each milestone.
 
-## 2026-12-23 — Production reminder acceptance run PASSED (server side)
+## 2026-12-23 — Production reminder acceptance run PASSED (owner-observed)
 
 - Fixture created by the owner through the normal app UI on the live site, not by
   a direct database write: movie scheduled for 2026-12-22 22:00Z, timezone
@@ -27,8 +27,13 @@ This document records repository evidence, not assumptions about an uninspected 
   reject it as expired.
 - The schedule was paused again immediately after the terminal state. All four EU
   schedules read `isPaused: true`; active count 0.
-- Scope note: this records the server-side result. Owner on-screen confirmation of
-  the browser push was still outstanding when this entry was written.
+- Owner-observed: Hashim confirmed the browser push appeared on screen as a Chrome
+  notification titled "Scheduled movie reminder", body "Wolfs is coming up on your
+  schedule", attributed to watchflow-movies.vercel.app and carrying the movie
+  artwork. The full chain is therefore proven in Production: schedule trigger,
+  scheduler auth, job claim and lease, push send, OS display.
+- This is the v1 reminder gate for Production, and it passes. The equivalent dev
+  gate passed on 2026-11-10.
 
 ## 2026-12-23 — QStash Production schedules created (paused)
 
