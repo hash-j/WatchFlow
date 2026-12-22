@@ -88,7 +88,7 @@ export async function readDashboardData(
     .eq("user_id", userId);
   const nextRequest = client
     .from("user_movies")
-    .select("id, status, priority, queue_position, movies(id, tmdb_id, title)")
+    .select("id, status, priority, queue_position, movies(id, tmdb_id, title, poster_path, release_date)")
     .eq("user_id", userId)
     .eq("status", "watch_next")
     .order("priority", { ascending: false })
@@ -99,7 +99,7 @@ export async function readDashboardData(
   const scheduledRequest = client
     .from("user_movies")
     .select(
-      "id, status, scheduled_for, schedule_timezone, schedule_note, movies(id, tmdb_id, title)",
+      "id, status, scheduled_for, schedule_timezone, schedule_note, movies(id, tmdb_id, title, poster_path, release_date)",
     )
     .eq("user_id", userId)
     .eq("status", "scheduled")
@@ -108,7 +108,7 @@ export async function readDashboardData(
     .order("scheduled_for", { ascending: true });
   const recentRequest = client
     .from("user_movies")
-    .select("id, status, created_at, movies(id, tmdb_id, title)")
+    .select("id, status, created_at, movies(id, tmdb_id, title, poster_path, release_date)")
     .eq("user_id", userId)
     .order("created_at", { ascending: false })
     .order("id", { ascending: true })
@@ -116,7 +116,7 @@ export async function readDashboardData(
   const watchedWithDateRequest = client
     .from("user_movies")
     .select(
-      "id, status, updated_at, watched_at, personal_rating, movies(id, tmdb_id, title)",
+      "id, status, updated_at, watched_at, personal_rating, movies(id, tmdb_id, title, poster_path, release_date)",
     )
     .eq("user_id", userId)
     .eq("status", "watched")
@@ -127,7 +127,7 @@ export async function readDashboardData(
   const watchedWithoutDateRequest = client
     .from("user_movies")
     .select(
-      "id, status, updated_at, watched_at, personal_rating, movies(id, tmdb_id, title)",
+      "id, status, updated_at, watched_at, personal_rating, movies(id, tmdb_id, title, poster_path, release_date)",
     )
     .eq("user_id", userId)
     .eq("status", "watched")
