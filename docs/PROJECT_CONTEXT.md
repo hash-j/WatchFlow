@@ -1,12 +1,39 @@
 # WatchFlow Project Context
 
 Last updated: 2026-12-23
-Last updated by: Claude Code / v1.1 depth material complete, awaiting owner review
+Last updated by: Claude Code / v1.1 material and chrome complete, awaiting owner review
 Purpose: Canonical project handoff and single source of truth for coding agents  
 Current phase: Movies-only WatchFlow v1.0 is LIVE in Production with reminders running. Series/TV and payments remain deferred. Next planned work is the v1.1 UI/UX rebuild, then a mobile app.
 Current branch: `design/v1.1-glass` (cut from `production`). Not merged. Carries the full v1.1 redesign: depth material app-wide, bento on the dashboard and landing page.
 Current status: WatchFlow v1 is LIVE and fully operational. The Production reminder gate passed owner-observed, and `watchflow-prod-reminders` is now ACTIVE at a one-minute cadence, confirmed ticking with state SUCCESS. `watchflow-prod-calendar` and both dev schedules remain paused. Remaining: the two Google Calendar OAuth values before the calendar schedule is activated, and the planned v1.1 UI/UX rebuild.
 This document records repository evidence, not assumptions about an uninspected Supabase project. Verify relevant statements against current code and update only affected sections after each milestone.
+
+## 2026-12-23 — chrome brought into the material (sidebar, login, footer, nav)
+
+- Owner reported the login page, sidebar, footer and nav still looking
+  untouched. They were. The earlier glass cutback deliberately reverted chrome
+  to solid and it was never brought back when the depth material landed.
+- **Most of it was one token.** Dark `--sidebar` was pure black (`0 0% 0%`),
+  which is DARKER than the page background and completely flat, so it read as
+  a hole rather than a surface. That token backs the desktop sidebar, the
+  mobile drawer AND the login page's left panel — three "unfinished" screens
+  with one cause.
+- Chrome is now the lowest tier of the ramp instead of an absence of one. Full
+  dark ramp: **chrome 5.5% < page 7.1% < panel 10.5% < raised 14.5%.** Framing
+  recedes, content comes forward. Keep this ordering when adding surfaces.
+- Added `.depth-chrome`, applied to the mobile header, public footer, public
+  header and landing nav, all previously bare `bg-background`.
+- **Test decision, recorded deliberately:** `lib/ux/theme.test.ts` pinned
+  `--sidebar: 0 0% 0%` as a Part 16F-A cinema-theme decision. That assertion
+  was UPDATED, not worked around, because the owner-approved v1.1 redesign
+  supersedes it. The class usage it also pins (`bg-sidebar`,
+  `text-sidebar-foreground`) is unchanged — only the tone behind it moved.
+  Light mode is untouched; its `--sidebar` assertion still passes as written.
+- Scope, unchanged and worth repeating: the MATERIAL and now the CHROME are
+  app-wide. The BENTO LAYOUT is still only `/dashboard` and the landing page;
+  the other 33 routes keep their original layouts.
+- Verification: ESLint clean, `tsc --noEmit` clean, 150 files / 1260 tests
+  pass, dev build Ready, login page confirmed visually.
 
 ## 2026-12-23 — depth material: edge clipping fix and final panel conversions
 
