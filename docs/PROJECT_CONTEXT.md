@@ -1,12 +1,42 @@
 # WatchFlow Project Context
 
 Last updated: 2026-12-23
-Last updated by: Claude Code / v1.1 bento + neumorphism on two screens
+Last updated by: Claude Code / v1.1 bento with a dark-native depth material
 Purpose: Canonical project handoff and single source of truth for coding agents  
 Current phase: Movies-only WatchFlow v1.0 is LIVE in Production with reminders running. Series/TV and payments remain deferred. Next planned work is the v1.1 UI/UX rebuild, then a mobile app.
 Current branch: `design/v1.1-glass` (cut from `production`). Not merged.
 Current status: WatchFlow v1 is LIVE and fully operational. The Production reminder gate passed owner-observed, and `watchflow-prod-reminders` is now ACTIVE at a one-minute cadence, confirmed ticking with state SUCCESS. `watchflow-prod-calendar` and both dev schedules remain paused. Remaining: the two Google Calendar OAuth values before the calendar schedule is activated, and the planned v1.1 UI/UX rebuild.
 This document records repository evidence, not assumptions about an uninspected Supabase project. Verify relevant statements against current code and update only affected sections after each milestone.
+
+## 2026-12-23 — bento kept, neumorphism replaced by a dark-native depth material
+
+- Owner reviewed the neumorphic bento and rejected the material (not the
+  layout): it does not work on the dark theme they actually use. This is the
+  limitation flagged when it was built, now confirmed in practice.
+- Root constraint, worth keeping in mind for every future design pass on this
+  app: **on a dark UI a drop shadow is invisible** — black on near-black. Any
+  style whose depth comes from shadows (neumorphism, glassmorphism, Material
+  elevation) fights this theme. Dark interfaces express elevation as
+  LIGHTNESS: a raised surface is lighter than what it sits on.
+- The `.neu-*` material was removed, not left beside the new one. Replaced by
+  `--depth-*` tokens and `.depth`, `.depth-canvas`, `.depth-raised`,
+  `.depth-well`, `.depth-press`, `.depth-accent`.
+- How depth works: three lightness tiers (page → canvas → tile), a 1px lit
+  hairline along each tile's top edge standing in for light from above, a
+  contact shadow only, and hover that moves a tile UP a tier rather than
+  casting a shadow. On the light theme the same classes shift the work back to
+  a real shadow purely through the token values, so one system serves both.
+- `.depth-accent` is reserved for the single tile that is the point of the
+  screen (Up Next on the dashboard, the hero on the landing page). Artwork
+  sits in a `.depth-well`, pressed in rather than raised.
+- The bento grid itself was kept unchanged. Only the material moved.
+- Still TWO screens only: `/dashboard` and the landing page. The rest of the
+  app remains on the flat `.glass` panel pending approval.
+- Practical note for future sessions: `/dashboard` cannot be screenshotted by
+  an agent, since it requires the owner's sign-in. The landing page is kept on
+  the same material deliberately, so it can serve as the visual proof.
+- Verification: ESLint clean, `tsc --noEmit` clean, 150 files / 1260 tests
+  pass, dev build Ready.
 
 ## 2026-12-23 — v1.1 direction changed to bento grid + neumorphism
 
