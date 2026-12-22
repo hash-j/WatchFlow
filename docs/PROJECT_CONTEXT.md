@@ -1,12 +1,34 @@
 # WatchFlow Project Context
 
 Last updated: 2026-12-23
-Last updated by: Claude Code / QStash Production schedules created paused
+Last updated by: Claude Code / Production reminder acceptance run
 Purpose: Canonical project handoff and single source of truth for coding agents  
 Current phase: Movies-only WatchFlow v1.0 release. Series/TV and payments deferred. Reminder gate PASSED (owner-observed 2026-11-10). Production database now carries the full v1 schema; the Production deployment itself has not been made.
 Current branch: `production` (merged from `codex/part-18-production-operations`).
-Current status: WatchFlow v1 is DEPLOYED to Production and fully wired, with no scheduler running. watchflow-production is at 30/30 migrations; `production` is at the deployed merge and Vercel reports Ready; smoke tests, scheduler 401s and the client secret scan all pass. Four QStash EU schedules now exist and ALL FOUR ARE PAUSED: the two dev ones and the two new Production ones (`watchflow-prod-reminders`, `watchflow-prod-calendar`, both `* * * * *`). Scheduled reminders therefore do not fire in Production until a schedule is resumed. Remaining: an owner-observed Production reminder acceptance run before activation, plus the two Google Calendar OAuth values.
+Current status: WatchFlow v1 is DEPLOYED to Production and the Production reminder path has now fired end to end. A real owner-scheduled movie produced a job that reached `push_delivered` on the 21:45Z tick with one delivery and one notification. All four QStash schedules are PAUSED again (active count 0), so nothing fires until a schedule is deliberately resumed. Remaining: decide whether to activate the Production schedules permanently, and supply the two Google Calendar OAuth values.
 This document records repository evidence, not assumptions about an uninspected Supabase project. Verify relevant statements against current code and update only affected sections after each milestone.
+
+## 2026-12-23 — Production reminder acceptance run PASSED (server side)
+
+- Fixture created by the owner through the normal app UI on the live site, not by
+  a direct database write: movie scheduled for 2026-12-22 22:00Z, timezone
+  Asia/Karachi, reminder offset 15 minutes, reminder_at 21:45:00Z.
+- Preconditions verified read-only first: schedule_reminders_enabled true,
+  push_notifications_enabled true, reminder_offset_minutes 15, and exactly one
+  push subscription registered at 21:27:50Z.
+- `watchflow-prod-reminders` was resumed at 21:38:19Z and the job was polled every
+  30s. It stayed `pending` through thirteen ticks, then at the 21:45 tick moved to
+  `state=delivered`, `attempts=1`, `result_code=push_delivered`,
+  `completed_at=21:45:02.997Z` — under three seconds after the reminder instant.
+- Exactly one delivery row: `state=delivered`, `attempts=1`,
+  `result_code=delivered`, `delivered_at=21:45:02.997Z`, bound to the single
+  subscription and to that job. Exactly one notification. No retries, no failures.
+- The push subscription still exists afterwards, so the push service did not
+  reject it as expired.
+- The schedule was paused again immediately after the terminal state. All four EU
+  schedules read `isPaused: true`; active count 0.
+- Scope note: this records the server-side result. Owner on-screen confirmation of
+  the browser push was still outstanding when this entry was written.
 
 ## 2026-12-23 — QStash Production schedules created (paused)
 
