@@ -1,12 +1,64 @@
 # WatchFlow Project Context
 
 Last updated: 2026-12-23
-Last updated by: Claude Code / Production reminder scheduler activated
+Last updated by: Claude Code / v1.1 glass design rolled across the app
 Purpose: Canonical project handoff and single source of truth for coding agents  
 Current phase: Movies-only WatchFlow v1.0 is LIVE in Production with reminders running. Series/TV and payments remain deferred. Next planned work is the v1.1 UI/UX rebuild, then a mobile app.
-Current branch: `production` (merged from `codex/part-18-production-operations`).
+Current branch: `design/v1.1-glass` (cut from `production`). Not merged.
 Current status: WatchFlow v1 is LIVE and fully operational. The Production reminder gate passed owner-observed, and `watchflow-prod-reminders` is now ACTIVE at a one-minute cadence, confirmed ticking with state SUCCESS. `watchflow-prod-calendar` and both dev schedules remain paused. Remaining: the two Google Calendar OAuth values before the calendar schedule is activated, and the planned v1.1 UI/UX rebuild.
 This document records repository evidence, not assumptions about an uninspected Supabase project. Verify relevant statements against current code and update only affected sections after each milestone.
+
+## 2026-12-23 — v1.1 glass design rolled across the app
+
+- Branch `design/v1.1-glass`, cut from `production`. Production is untouched
+  throughout: no merge, no Production env or schema change, reminder scheduler
+  still ticking. Review surface is the dev Vercel project `watchflow-dev-ops`.
+- Root cause of the flat dashboard found and fixed: all five selects in
+  `readDashboardData` (`lib/library/supabase-overview.ts`) requested
+  `movies(id, tmdb_id, title)`, so poster paths were never fetched. The home
+  screen had no artwork to render. Added `poster_path, release_date`.
+- Glass is implemented as a material, not a theme. Everything lives in the
+  `--glass-*` token block in `app/globals.css` plus one `GlassPanel`
+  primitive, so the whole app retunes or reverts from one place.
+- Materials available:
+  - `.glass` — the real thing, with `backdrop-filter`. Structural surfaces only.
+  - `.glass-solid` — identical rim, sheen and lit edge, no backdrop-filter. Use
+    for surfaces that repeat per item (library cards, list rows, notification
+    feed), where blur would composite once per item for no visible gain.
+  - `.glass-lift` — the interactive hover: pane thickens, catches the accent.
+  - `.glass-scrim` / `backdrop` prop — artwork behind glass, with a scrim so
+    text keeps contrast.
+- Rollout went through the shared primitives rather than page by page: `Card`
+  and `EmptyState` carry glass into every auth form, settings panel and empty
+  screen. A sweep then converted the repeated
+  `rounded-xl border bg-card ... shadow-sm` idiom across 49 files, dropping the
+  utility shadow so the material's own shadow applies.
+- Deliberately left solid: data tables (`DataScrollRegion`) and the sticky
+  mobile toolbar. Glass behind dense tabular text costs readability for no gain.
+- Phones drop `--glass-blur` from 30px to 16px under 768px. `backdrop-filter`
+  is the expensive part and compounds per layer.
+- Motion is `gsap.from()` inside `gsap.matchMedia()` (`components/ui/motion.tsx`):
+  the finished state is the natural DOM state, so nothing is stuck invisible if
+  JS fails, and reduced-motion users get the final layout immediately.
+- Removed unreferenced Supabase starter scaffolding: `hero.tsx`,
+  `placeholder-page.tsx`, `next-logo.tsx`, `supabase-logo.tsx` and
+  `components/tutorial/`. `/protected`, `deploy-button.tsx` and
+  `env-var-warning.tsx` were KEPT: `lib/auth/routes.test.ts` pins the
+  `/protected` redirect, so removing that route is a product decision.
+- Two tests in `lib/ux/theme.test.ts` were updated, not deleted: that file reads
+  component source as text to pin Part 16F-A design decisions, so the dark
+  `--background` value and the sidebar class string moved with the design. It
+  still pins the palette and the sidebar token usage.
+- Verification: ESLint clean, `tsc --noEmit` clean, 150 files / 1260 tests pass,
+  Vercel dev build Ready. Dev smoke: `/`, `/auth/login`, `/auth/sign-up`,
+  `/auth/forgot-password`, `/auth/reset-password`, `/privacy`, `/terms`,
+  `/about`, `/support` all 200; `/dashboard`, `/settings`, `/library` redirect
+  to `/auth/login`. `/auth/sign-up` does not 404.
+- A local production build still cannot run on this host (Windows Application
+  Control blocks Next's SWC binary), so the Vercel dev build remains the real
+  build check. See the note at the Part 18 entry.
+- Outstanding: public marketing pages are a separate pass, and the mobile app
+  follows the UI work.
 
 ## 2026-12-23 — Production reminder scheduler ACTIVATED
 
