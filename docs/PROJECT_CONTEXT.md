@@ -8,6 +8,56 @@ Current branch: `design/v1.1-glass` (cut from `production`). Not merged. Carries
 Current status: WatchFlow v1 is LIVE and fully operational. The Production reminder gate passed owner-observed, and `watchflow-prod-reminders` is now ACTIVE at a one-minute cadence, confirmed ticking with state SUCCESS. `watchflow-prod-calendar` and both dev schedules remain paused. Remaining: the two Google Calendar OAuth values before the calendar schedule is activated, and the planned v1.1 UI/UX rebuild.
 This document records repository evidence, not assumptions about an uninspected Supabase project. Verify relevant statements against current code and update only affected sections after each milestone.
 
+## 2026-12-24 — Reminders were silently dying every day; cron moved to 5 minutes
+
+With a fresh QStash token the suspicion from the previous entry was confirmed
+as a **live production fault**, not a theoretical cost risk.
+
+`watchflow-prod-reminders` carried:
+
+```
+error: "not firing schedule, daily ratelimit 1000 exceeded"
+```
+
+The schedule was unpaused, but it had **stopped firing**. Its last run was
+~41 minutes before the check. At `* * * * *` the schedule attempts 1,440
+messages a day against a 1,000/day free tier, so **the cap was reached about
+16.7 hours into every day and reminders stopped for the remaining ~7 hours**.
+This had been happening daily since activation, and nothing surfaced it: the
+schedule reports `isPaused: false`, so every previous check looked healthy.
+Only the `error` field on the single-schedule endpoint revealed it — the list
+endpoint does not show it.
+
+**Fix applied.** The schedule was replaced in place (`POST /v2/schedules/{destination}`
+with `Upstash-Schedule-Id` reusing the same id) at `*/5 * * * *` = 288
+messages a day, well inside the free tier. Verified afterwards: cron
+`*/5 * * * *`, `isPaused: false`, destination and method unchanged, and the
+forwarded `Authorization` header preserved — that last part is the one that
+matters, since losing it would turn every run into a 401 and kill reminders
+just as thoroughly, but silently.
+
+**Two API details worth keeping.** The destination goes on the path **raw**,
+not percent-encoded, and the POST needs an explicit empty body; encoding the
+destination returns a bare `400`. Also, the create endpoint **does** return
+the existing forwarded header values on a GET, so the schedule can be rebuilt
+without the owner having to re-enter the scheduler secret.
+
+**Still blocked until the quota window resets.** The daily counter was
+already spent when the change was made, so the schedule stays rate limited
+until UTC midnight (checked at 2026-12-23 20:42 UTC, ~3h17m away). From the
+next window it needs only 288 of the 1,000, so it should not recur. **This
+needs confirming on the next session**: re-read the single-schedule endpoint
+and check that `error` is clear and `lastScheduleTime` is recent.
+
+The application side is healthy and was never at fault: the endpoint returns
+401 unauthenticated, so it is reachable and still enforcing scheduler auth.
+
+**This also raises the value of `.github/workflows/keep-supabase-awake.yml`.**
+Production staying awake was assumed to be a side effect of this schedule —
+but the schedule was dead for ~7 hours a day, so that assumption was already
+false. The workflow is the only unconditional keep-alive. Its four repository
+secrets are still not set.
+
 ## 2026-12-24 — Supabase pausing, and a QStash cadence that is over the free tier
 
 The owner cannot spend money on the project at present and asked for the
