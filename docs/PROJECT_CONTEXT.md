@@ -47,17 +47,29 @@ assumed. `watchflow_preferences_sync_scheduled_reminders` fires on updates to
 existing jobs, so the earlier defaults migration propagated correctly. All
 7 jobs in production carry a 15-minute offset.
 
-**Open finding, not fixed: reminder delivery has no staleness guard.**
-`watchflow_claim_scheduled_reminders` selects `where reminder_at <= now()`
-with no lower bound, so a job that missed its moment is delivered whenever
-the worker next runs, however late, still worded as though the film is about
-to start. This is not hypothetical: at the time of writing production holds
-**three pending jobs with 0 attempts**, due 21:00, 21:05 and 21:15 UTC on
-2026-12-23, undelivered because the QStash schedule is still inside the
-rate-limited window from the earlier per-minute cadence. When the quota
-resets they will fire roughly three hours late. Fixing it means a cutoff in
-the claim function (skip, do not deliver, beyond some window) — a database
-function change, so it needs the owner's approval and a migration.
+**A staleness guard was proposed, then withdrawn: one already exists.**
+The initial read of `watchflow_claim_scheduled_reminders` stopped at its
+`where j.reminder_at <= pg_catalog.now()` clause and concluded that overdue
+jobs would be delivered however late. That was wrong. Further down, the
+eligibility join carries `and um.scheduled_for > pg_catalog.now()`: once the
+film's own start time has passed the join finds nothing, and the job is
+marked `skipped` with `schedule_or_owner_ineligible` instead of being sent.
+The cutoff is the event time itself, which is the right place for it.
+
+Verified against production rather than argued: the three pending jobs with
+0 attempts (due 21:00, 21:05 and 21:15 UTC on 2026-12-23, stranded by the
+rate-limited QStash window) sit 30, 25 and 15 minutes past their films'
+start times, so all three evaluate to skipped, not delivered. **No change
+was made**, and none is needed.
+
+The long-offset case is sound too: a 1440-minute reminder delivered hours
+late still has `scheduled_for` in the future, and the body is the generic
+"<title> is coming up on your schedule" rather than a claim about minutes
+remaining, so a late delivery there is late but not false.
+
+The real cost of that outage was therefore three reminders **missed
+entirely**, not three delivered misleadingly. The cadence fix prevents a
+recurrence; nothing in the delivery path needs changing.
 
 Note for future queries: the table is `scheduled_notification_jobs`, not
 `scheduled_reminders`, despite the migration filename
