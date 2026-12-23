@@ -140,13 +140,13 @@ export function AppNavigation({
             key={group.label}
             role="group"
             aria-labelledby={groupId}
-            className={cn("mt-3 first:mt-0", comfortable && "mt-4")}
+            className="mt-3 first:mt-0"
           >
             <h2
               id={groupId}
               className={cn(
                 "px-3 pb-1 text-[0.6875rem] font-semibold uppercase tracking-wider text-sidebar-muted",
-                comfortable && "px-4 pb-2 text-xs",
+                comfortable && "px-4",
               )}
             >
               {group.label}
