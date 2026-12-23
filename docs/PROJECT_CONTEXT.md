@@ -8,6 +8,33 @@ Current branch: `design/v1.1-glass` (cut from `production`). Not merged. Carries
 Current status: WatchFlow v1 is LIVE and fully operational. The Production reminder gate passed owner-observed, and `watchflow-prod-reminders` is now ACTIVE at a one-minute cadence, confirmed ticking with state SUCCESS. `watchflow-prod-calendar` and both dev schedules remain paused. Remaining: the two Google Calendar OAuth values before the calendar schedule is activated, and the planned v1.1 UI/UX rebuild.
 This document records repository evidence, not assumptions about an uninspected Supabase project. Verify relevant statements against current code and update only affected sections after each milestone.
 
+## 2026-12-23 — landing page fitted to one screen, mobile testing route found
+
+Owner asked for the landing page to be a single screen with no scrolling, and
+reported a tall gap above the footer.
+
+- On `lg` and up the page is exactly one viewport: the bento canvas fills the
+  space between nav and footer, the grid gives its two rows equal height, and
+  the hero content centres in the taller tile. Verified live:
+  `scrollHeight === clientHeight`, 911px, no scrollbar.
+- The footer is one row above `lg` instead of three stacked ones. Its links
+  keep 44px touch targets below `lg` and drop to pointer height above it,
+  which was most of its height.
+- **Deliberately no `overflow-hidden`,** and small screens keep normal flow.
+  Forcing one viewport on a phone, or clipping a short window, would put the
+  call to action out of reach. "No scroll" holds where the screen can hold it.
+- Self-inflicted regression worth remembering: centring the hero made the tile
+  a flex column, and a flex column stretches its children, so the call to
+  action spanned the full tile width. Fixed with `lg:items-start`.
+
+**Mobile testing is solved for public pages and still blocked for signed-in
+ones.** Claude's built-in browser emulates a real device — verified at 375x812
+with a Pixel 8 user agent and 5 touch points, and the landing page has no
+horizontal overflow there. The user's Chrome cannot be used for this: it runs
+maximized and refuses to resize below its minimum. The built-in browser is not
+signed in to either environment, so signed-in mobile QA needs either a sign-in
+in that pane or a dev test account.
+
 ## 2026-12-23 — v1.1 shipped, then a UX flaw pass against real data
 
 v1.1 (depth material, bento dashboard, chrome) was merged to `production` and
