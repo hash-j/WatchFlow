@@ -5,6 +5,7 @@ import { AppNavigation } from "@/components/app-navigation";
 import { LogoutButton } from "@/components/logout-button";
 import { MobileAppNavigation } from "@/components/mobile-app-navigation";
 import { InstallPrompt } from "@/components/pwa/install-prompt";
+import { WelcomeTour } from "@/components/onboarding/welcome-tour";
 import { ThemeSwitcher } from "@/components/theme-switcher";
 import { UserAvatar } from "@/components/artwork/user-avatar";
 
@@ -72,6 +73,9 @@ export function AppShell({
           ownerId={ownerId}
           avatarPath={avatarPath}
         />
+        {/* Opens itself on a first visit, so the walkthrough and the
+            reminders offer find the user rather than the other way round. */}
+        <WelcomeTour />
         <InstallPrompt />
         <main className="min-w-0 px-4 py-6 sm:px-6 sm:py-8 lg:px-8 lg:py-10">
           {children}

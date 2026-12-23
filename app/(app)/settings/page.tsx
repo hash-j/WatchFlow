@@ -1,4 +1,6 @@
 import Link from "next/link";
+
+import { StartTourButton } from "@/components/onboarding/start-tour-button";
 import { Bell, CalendarDays, Database, SlidersHorizontal, UserRound } from "lucide-react";
 
 const sections = [
@@ -42,6 +44,10 @@ export default function SettingsPage() {
         Update your profile and defaults, choose how WatchFlow notifies you,
         or manage your private data.
       </p>
+
+      <div className="mt-6">
+        <StartTourButton />
+      </div>
 
       <div className="mt-6 grid gap-4 sm:grid-cols-2">
         {sections.map(({ href, title, description, icon: Icon }) => (
