@@ -1,0 +1,66 @@
+# Free insurance against the Supabase free-tier pause.
+#
+# A Free plan project is paused when it gets too little database activity over
+# a rolling week; a few requests a day is enough to stay awake. Production is
+# normally kept awake by the QStash reminder schedule, which runs an RPC on
+# every tick — but if that schedule is ever paused, rate limited or deleted,
+# nothing else touches the database and the project goes to sleep. This
+# workflow is the backstop, and it costs nothing.
+#
+# Setup: add these repository secrets (Settings → Secrets and variables →
+# Actions). A project whose secrets are missing is skipped, so you can set up
+# one now and the other later.
+#   SUPABASE_PROD_URL       https://<ref>.supabase.co
+#   SUPABASE_PROD_ANON_KEY  the publishable/anon key (safe: it is already in
+#                           browser code and is protected by RLS)
+#   SUPABASE_DEV_URL
+#   SUPABASE_DEV_ANON_KEY
+#
+# Note: GitHub disables scheduled workflows after 60 days with no repository
+# activity. If this repo ever goes quiet that long, re-enable it in the
+# Actions tab or just push a commit.
+
+name: Keep Supabase awake
+
+on:
+  schedule:
+    # Daily. The odd minute avoids the top-of-hour crowd, when GitHub delays
+    # scheduled jobs the most.
+    - cron: "17 6 * * *"
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping production
+        env:
+          URL: ${{ secrets.SUPABASE_PROD_URL }}
+          KEY: ${{ secrets.SUPABASE_PROD_ANON_KEY }}
+        run: |
+          if [ -z "$URL" ] || [ -z "$KEY" ]; then
+            echo "Production secrets not set; skipping."
+            exit 0
+          fi
+          # A real PostgREST query, so the database actually does work. RLS
+          # still applies, so an empty result is a success, not a problem.
+          code=$(curl -s -o /dev/null -w '%{http_code}' \
+            -H "apikey: $KEY" -H "Authorization: Bearer $KEY" \
+            "$URL/rest/v1/movies?select=id&limit=1")
+          echo "Production responded $code"
+          case "$code" in 2*|4*) exit 0 ;; *) echo "Unexpected status"; exit 1 ;; esac
+
+      - name: Ping dev
+        env:
+          URL: ${{ secrets.SUPABASE_DEV_URL }}
+          KEY: ${{ secrets.SUPABASE_DEV_ANON_KEY }}
+        run: |
+          if [ -z "$URL" ] || [ -z "$KEY" ]; then
+            echo "Dev secrets not set; skipping."
+            exit 0
+          fi
+          code=$(curl -s -o /dev/null -w '%{http_code}' \
+            -H "apikey: $KEY" -H "Authorization: Bearer $KEY" \
+            "$URL/rest/v1/movies?select=id&limit=1")
+          echo "Dev responded $code"
+          case "$code" in 2*|4*) exit 0 ;; *) echo "Unexpected status"; exit 1 ;; esac
