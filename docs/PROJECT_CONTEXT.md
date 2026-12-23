@@ -1,12 +1,46 @@
 # WatchFlow Project Context
 
 Last updated: 2026-12-23
-Last updated by: Claude Code / v1.1 UI shipped to Production; UX flaw pass done; mobile unverified
+Last updated by: Claude Code / v1.1 UI shipped to Production; UX flaw pass done; mobile verified
 Purpose: Canonical project handoff and single source of truth for coding agents  
 Current phase: Movies-only WatchFlow v1.0 is LIVE in Production with reminders running. Series/TV and payments remain deferred. Next planned work is the v1.1 UI/UX rebuild, then a mobile app.
 Current branch: `design/v1.1-glass` (cut from `production`). Not merged. Carries the full v1.1 redesign: depth material app-wide, bento on the dashboard and landing page.
 Current status: WatchFlow v1 is LIVE and fully operational. The Production reminder gate passed owner-observed, and `watchflow-prod-reminders` is now ACTIVE at a one-minute cadence, confirmed ticking with state SUCCESS. `watchflow-prod-calendar` and both dev schedules remain paused. Remaining: the two Google Calendar OAuth values before the calendar schedule is activated, and the planned v1.1 UI/UX rebuild.
 This document records repository evidence, not assumptions about an uninspected Supabase project. Verify relevant statements against current code and update only affected sections after each milestone.
+
+## 2026-12-23 — mobile verified on signed-in pages; the gap is closed
+
+The outstanding "mobile unverified" gap from the v1.1 UX pass is now closed.
+Claude's built-in browser is signed in to **both** environments, so the sweep
+ran against Production itself at 375x812 with a Pixel 8 user agent and 5 touch
+points — a real device profile, not a narrow desktop window.
+
+Ten signed-in routes checked for horizontal overflow, each by measuring
+`scrollWidth > clientWidth` and listing any element whose right edge passed the
+viewport: `/dashboard`, `/library`, `/watch-next`, `/schedule`, `/statistics`,
+`/lists`, `/notifications`, `/settings`, `/search`, `/picker`, plus a movie
+detail page. **Every one measured 375px with an empty offender list.** The
+dashboard also reported zero footers, confirming the footer-leak fix on mobile.
+
+The mobile drawer was exercised, not just rendered: it opens, groups the nav,
+marks the active route, and carries the account block. It is a native
+`<dialog>` opened with `showModal()`, so focus trapping, Escape and the
+backdrop come from the platform rather than hand-rolled JavaScript.
+
+**Two false alarms worth recording, so they are not re-investigated:**
+
+1. "The page scrolls behind the open drawer." It does not. The scroll lock is
+   `html:has(dialog[open]) { overflow: hidden; }` (`app/globals.css:135`) and
+   it applies correctly. The test was wrong: `window.scrollBy()` is
+   programmatic and bypasses `overflow: hidden` by design, which blocks user
+   scrolling only. **Verify a scroll lock by checking the computed overflow,
+   never by scripting a scroll.**
+2. "The drawer avatar is an empty circle." It is a loaded image
+   (`naturalWidth` 768) that was still lazy-loading when the screenshot was
+   taken. A first `querySelector` had also matched the hidden desktop sidebar's
+   avatar, which reports a zero rect. **Scope the query to the open dialog.**
+
+No code changed: nothing needed fixing.
 
 ## 2026-12-23 — landing page fitted to one screen, mobile testing route found
 
