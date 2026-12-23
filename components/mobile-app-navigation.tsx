@@ -99,20 +99,32 @@ export function MobileAppNavigation({
             onNavigate={closeDrawer}
             className="flex-1 overflow-y-auto py-4"
             unreadCount={unreadCount}
+            comfortable
           />
 
           <div className="border-t border-white/10 p-4">
-            <UserAvatar ownerId={ownerId} path={avatarPath} name={identity} email={email} className="mb-3" />
-            <p className="break-words text-sm font-medium">{identity}</p>
-            {email && email !== identity ? (
-              <p className="mt-1 break-all text-xs text-sidebar-muted">
-                {email}
-              </p>
-            ) : null}
-            <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-              <LogoutButton className="border-white/20 bg-transparent text-sidebar-foreground hover:border-white/30 hover:bg-white/10 hover:text-sidebar-foreground" />
-              <ThemeSwitcher className="text-sidebar-foreground hover:bg-white/10 hover:text-sidebar-foreground" />
+            {/* One identity row: photo, who you are, and the theme toggle.
+                The avatar used to sit alone above the name, which read as a
+                stray circle rather than part of an account block. */}
+            <div className="flex min-w-0 items-center gap-3">
+              <UserAvatar
+                ownerId={ownerId}
+                path={avatarPath}
+                name={identity}
+                email={email}
+                className="size-11"
+              />
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-sm font-medium">{identity}</p>
+                {email && email !== identity ? (
+                  <p className="truncate text-xs text-sidebar-muted">
+                    {email}
+                  </p>
+                ) : null}
+              </div>
+              <ThemeSwitcher className="shrink-0 text-sidebar-foreground hover:bg-white/10 hover:text-sidebar-foreground" />
             </div>
+            <LogoutButton className="mt-3 w-full border-white/20 bg-transparent text-sidebar-foreground hover:border-white/30 hover:bg-white/10 hover:text-sidebar-foreground" />
           </div>
         </div>
       </dialog>

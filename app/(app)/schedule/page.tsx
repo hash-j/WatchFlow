@@ -126,7 +126,11 @@ async function ScheduleWorkspace() {
 
   return (
     <div className="mt-8 grid min-w-0 gap-8 xl:grid-cols-[22rem_minmax(0,1fr)]">
-      <div>
+      {/* Below `xl` the two columns stack, and the form used to land on top
+          of the plans: you opened Schedule and saw a form instead of what you
+          had scheduled. Ordering keeps the two-column layout intact above
+          `xl`, where the form is a side panel rather than a lid. */}
+      <div className="order-last xl:order-none">
         <ScheduleMovieForm
           movies={data.movieOptions}
           profileTimezone={profileTimezone}

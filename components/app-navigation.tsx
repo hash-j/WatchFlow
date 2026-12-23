@@ -90,10 +90,16 @@ export function AppNavigation({
   onNavigate,
   className,
   unreadCount = 0,
+  comfortable = false,
 }: {
   onNavigate?: () => void;
   className?: string;
   unreadCount?: number;
+  /**
+   * Roomier rows for the mobile drawer, where these are thumb targets rather
+   * than pointer targets. The desktop sidebar keeps its denser default.
+   */
+  comfortable?: boolean;
 }) {
   const pathname = usePathname();
   const [visibleUnreadCount, setVisibleUnreadCount] = useState(unreadCount);
@@ -134,11 +140,14 @@ export function AppNavigation({
             key={group.label}
             role="group"
             aria-labelledby={groupId}
-            className="mt-3 first:mt-0"
+            className={cn("mt-3 first:mt-0", comfortable && "mt-4")}
           >
             <h2
               id={groupId}
-              className="px-3 pb-1 text-[0.6875rem] font-semibold uppercase tracking-wider text-sidebar-muted"
+              className={cn(
+                "px-3 pb-1 text-[0.6875rem] font-semibold uppercase tracking-wider text-sidebar-muted",
+                comfortable && "px-4 pb-2 text-xs",
+              )}
             >
               {group.label}
             </h2>
@@ -156,11 +165,15 @@ export function AppNavigation({
                     onClick={onNavigate}
                     className={cn(
                       "flex min-h-11 min-w-0 items-center gap-3 rounded-r-lg border-l-2 border-transparent px-3 py-2 text-sm font-medium text-sidebar-muted transition-[color,background-color,border-color] hover:bg-sidebar-foreground/10 hover:text-sidebar-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-active focus-visible:ring-offset-2 focus-visible:ring-offset-sidebar",
+                      comfortable && "min-h-12 gap-3.5 px-4 text-[0.9375rem]",
                       current &&
                         "border-sidebar-active bg-sidebar-foreground/[0.06] text-sidebar-active",
                     )}
                   >
-                    <Icon className="size-4 shrink-0" aria-hidden="true" />
+                    <Icon
+                      className={cn("size-4 shrink-0", comfortable && "size-5")}
+                      aria-hidden="true"
+                    />
                     <span className="min-w-0 flex-1 break-words">{label}</span>
                     {href === "/notifications" && visibleUnreadCount > 0 ? (
                       <span
