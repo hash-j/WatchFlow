@@ -8,6 +8,45 @@ Current branch: `design/v1.1-glass` (cut from `production`). Not merged. Carries
 Current status: WatchFlow v1 is LIVE and fully operational. The Production reminder gate passed owner-observed, and `watchflow-prod-reminders` is now ACTIVE at a one-minute cadence, confirmed ticking with state SUCCESS. `watchflow-prod-calendar` and both dev schedules remain paused. Remaining: the two Google Calendar OAuth values before the calendar schedule is activated, and the planned v1.1 UI/UX rebuild.
 This document records repository evidence, not assumptions about an uninspected Supabase project. Verify relevant statements against current code and update only affected sections after each milestone.
 
+## 2026-12-23 — Library sorting and filters move into a sheet on phones
+
+Third attempt at the same problem, and the owner was right to reject the
+second. Above the grid, the controls pushed the first poster past the fold.
+Below the grid, they were buried under 24 posters: "nobody gonna scroll to the
+till end." Both placements were wrong because the controls do not belong in
+the scroll flow on a phone at all.
+
+**Now:** a single "Sort & filter" button sits under the search box at 357px,
+carrying the active-filter count, and opens the controls in a sheet. The first
+poster is at 518px, so the Library still opens on movies.
+
+- The sheet is the app's existing `ResponsiveDialog`, a native `<dialog>`
+  opened with `showModal()`. Backdrop-click-to-close, Escape, focus trapping
+  and the page scroll lock all come from the platform. Verified live:
+  `:modal` true, `html` overflow `hidden` while open.
+- Only the trigger is a Client Component
+  (`components/library/library-controls-sheet.tsx`). The controls are passed
+  in as `children`, so they stay server-rendered and the page remains a
+  Server Component.
+- **Desktop is untouched**, verified at 1440px: controls inline above the
+  grid, first poster at 565px, sheet button not rendered.
+- The controls appear twice in the markup, once per breakpoint, and exactly
+  one is ever displayed. Because the other is `hidden` (`display: none`) it is
+  out of the accessibility tree, so nothing is announced twice.
+- `idPrefix` was added to `LibraryControls` because it owns two `<datalist>`
+  ids. Without it the second copy's inputs would bind to the first copy's
+  suggestions.
+
+Round trip verified end to end on a phone viewport: open the sheet, change
+Sort to Title A–Z, press Apply → URL becomes
+`?view=grid&sort=title_asc&perPage=24`, the grid re-sorts ("2 Fast 2
+Furious", "6 Underground"), the sheet closes with the navigation and the
+scroll lock releases.
+
+**Measurement caution:** querying `select[name=sort]` or a form by selector
+now finds the hidden copy first, which reports a zero rect. Scope such queries
+to the open dialog, or to the visible copy, before drawing conclusions.
+
 ## 2026-12-23 — the Library opens on movies, not on adjustments (mobile)
 
 Owner's call, and the right one: a Library should show the Library. On a phone
