@@ -11,7 +11,11 @@ import { LibraryPersistenceError } from "./errors";
 import { mapLibraryMovieRow } from "./mapping";
 import { compareLocalDate, normalizeTimeZone } from "./timezone";
 
-const DASHBOARD_LIST_LIMIT = 4;
+// Each overview section is a horizontal rail, so it can hold a proper row of
+// posters rather than the four that left most of the width empty on a desktop
+// screen. These are indexed, limited reads running in the same region as the
+// database, so the extra rows cost very little.
+const DASHBOARD_LIST_LIMIT = 12;
 const DASHBOARD_SCHEDULE_WINDOW_HOURS = 26;
 
 type SupabaseReadError = {

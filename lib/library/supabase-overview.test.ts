@@ -174,9 +174,9 @@ describe("dashboard targeted reads", () => {
     expect(created[1].order).toHaveBeenNthCalledWith(4, "id", {
       ascending: true,
     });
-    expect(created[3].limit).toHaveBeenCalledWith(4);
-    expect(created[4].limit).toHaveBeenCalledWith(4);
-    expect(created[5].limit).toHaveBeenCalledWith(4);
+    expect(created[3].limit).toHaveBeenCalledWith(12);
+    expect(created[4].limit).toHaveBeenCalledWith(12);
+    expect(created[5].limit).toHaveBeenCalledWith(12);
     expect(created[2].eq).toHaveBeenCalledWith("status", "scheduled");
     expect(created[2].gte).toHaveBeenCalledWith(
       "scheduled_for",
