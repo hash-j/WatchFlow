@@ -14,7 +14,7 @@ async function ErrorContent({ searchParams }: { searchParams: Promise<{ reason?:
 export default function AuthErrorPage({ searchParams }: { searchParams: Promise<{ reason?: string | string[] }> }) {
   return (
     <AuthShell>
-      <Card className="border-border/80 shadow-sm">
+      <Card className="depth-raised">
         <CardHeader className="space-y-2 pb-5">
           <p className="text-sm font-medium text-muted-foreground">Authentication help</p>
           <CardTitle as="h1" className="text-2xl sm:text-3xl">We couldn’t complete that request</CardTitle>

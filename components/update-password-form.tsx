@@ -41,7 +41,7 @@ export function UpdatePasswordForm({ className, ...props }: React.ComponentProps
 
   return (
     <div className={cn("flex flex-col gap-6", className)} {...props}>
-      <Card className="border-border/80 shadow-sm">
+      <Card className="depth-raised">
         <CardHeader className="space-y-2 pb-5">
           <p className="text-sm font-medium text-muted-foreground">Secure your account</p>
           <CardTitle as="h1" className="text-2xl sm:text-3xl">Choose a new password</CardTitle>

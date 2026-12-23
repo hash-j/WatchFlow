@@ -4,7 +4,7 @@ import Link from "next/link";
 export function AuthShell({ children }: { children: React.ReactNode }) {
   return (
     <main className="min-h-svh bg-background lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(440px,0.8fr)]">
-      <section className="hidden min-h-svh overflow-hidden bg-sidebar p-10 text-sidebar-foreground lg:flex lg:flex-col lg:justify-between xl:p-14">
+      <section className="hidden min-h-svh overflow-hidden border-r border-[hsl(var(--depth-edge))] bg-sidebar p-10 text-sidebar-foreground lg:flex lg:flex-col lg:justify-between xl:p-14">
         <Link
           href="/"
           className="inline-flex w-fit items-center gap-3 rounded-md text-lg font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-active"
@@ -56,6 +56,9 @@ export function AuthShell({ children }: { children: React.ReactNode }) {
           WatchFlow
         </Link>
         <div className="mx-auto my-auto w-full max-w-md">{children}</div>
+        <p className="mt-8 text-center text-xs text-muted-foreground lg:hidden">
+          Private by design. Built for movie lovers.
+        </p>
       </section>
     </main>
   );

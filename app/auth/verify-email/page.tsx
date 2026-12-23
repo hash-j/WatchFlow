@@ -16,7 +16,7 @@ async function VerifyEmailContent() {
   const pending = await getPendingVerification();
 
   return (
-    <Card className="border-border/80 shadow-sm">
+    <Card className="depth-raised">
       <CardHeader className="space-y-2 pb-5">
         <p className="text-sm font-medium text-muted-foreground">One quick step</p>
         <CardTitle as="h1" className="text-2xl sm:text-3xl">Check your email</CardTitle>

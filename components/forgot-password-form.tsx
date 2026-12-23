@@ -50,7 +50,7 @@ export function ForgotPasswordForm({
   return (
     <div className={cn("flex flex-col gap-6", className)} {...props}>
       {success ? (
-        <Card role="status" className="border-border/80 shadow-sm">
+        <Card role="status" className="depth-raised">
           <CardHeader className="space-y-2 pb-5">
             <p className="text-sm font-medium text-muted-foreground">Password recovery</p>
             <CardTitle as="h1" className="text-2xl sm:text-3xl">
@@ -69,7 +69,7 @@ export function ForgotPasswordForm({
           </CardContent>
         </Card>
       ) : (
-        <Card className="border-border/80 shadow-sm">
+        <Card className="depth-raised">
           <CardHeader className="space-y-2 pb-5">
             <p className="text-sm font-medium text-muted-foreground">Password recovery</p>
             <CardTitle as="h1" className="text-2xl sm:text-3xl">
@@ -95,25 +95,27 @@ export function ForgotPasswordForm({
                     onChange={(e) => setEmail(e.target.value)}
                   />
                 </div>
-                {error && (
-                  <p role="alert" className="text-sm text-red-500">
-                    {error}
-                  </p>
-                )}
+                <div className="min-h-5" aria-live="polite">
+                  {error && (
+                    <p role="alert" className="text-sm text-destructive">
+                      {error}
+                    </p>
+                  )}
+                </div>
                 <Button type="submit" className="w-full" disabled={isLoading}>
-                  {isLoading ? "Sending..." : "Send reset email"}
+                  {isLoading ? "Sending…" : "Send reset email"}
                 </Button>
               </div>
-              <div className="mt-4 text-center text-sm">
-                Already have an account?{" "}
-                <Link
-                  href="/auth/login"
-                  className="underline underline-offset-4"
-                >
-                  Login
-                </Link>
-              </div>
             </form>
+            <p className="mt-6 text-center text-sm text-muted-foreground">
+              Already have an account?{" "}
+              <Link
+                href="/auth/login"
+                className="font-medium text-foreground underline-offset-4 hover:underline focus-visible:rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                Log in
+              </Link>
+            </p>
           </CardContent>
         </Card>
       )}
