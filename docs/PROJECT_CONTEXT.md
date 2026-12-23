@@ -8,6 +8,38 @@ Current branch: `design/v1.1-glass` (cut from `production`). Not merged. Carries
 Current status: WatchFlow v1 is LIVE and fully operational. The Production reminder gate passed owner-observed, and `watchflow-prod-reminders` is now ACTIVE at a one-minute cadence, confirmed ticking with state SUCCESS. `watchflow-prod-calendar` and both dev schedules remain paused. Remaining: the two Google Calendar OAuth values before the calendar schedule is activated, and the planned v1.1 UI/UX rebuild.
 This document records repository evidence, not assumptions about an uninspected Supabase project. Verify relevant statements against current code and update only affected sections after each milestone.
 
+## 2026-12-23 — the Library opens on movies, not on adjustments (mobile)
+
+Owner's call, and the right one: a Library should show the Library. On a phone
+the first poster sat 842px down, behind search, sort, page size, the view
+toggle, the result count, Filters and the status legend.
+
+**Now: first poster at 450px — inside the first screen.** The search box stays
+at the top (237px), because searching is how you find a movie, not an
+adjustment. Sorting, filters and the legend moved below the grid under `lg`
+(toolbar now at 6364px, after the movies). Desktop is untouched and verified
+at 1440px: controls at 265px, first poster at 565px, still above the grid.
+
+How, and why this way:
+
+- `LibrarySearch` was split out of `LibraryControls`, both still in
+  `components/library/library-controls.tsx` so the source-text guard tests in
+  `lib/library/library-ui.test.ts`, `lib/ux/discoverability.test.ts` and
+  `lib/ux/select.test.ts` keep matching.
+- The two are siblings reordered with `order-last lg:order-none`, **not**
+  rendered twice. The DOM stays in reading order, so assistive technology
+  still meets search, then controls, then movies, and there is one form per
+  control rather than duplicate ids and names.
+- The page container moved from `space-y-6` to `flex flex-col gap-6`.
+  `space-y-*` applies margins with `> * + *` in **DOM** order, so once
+  children are visually reordered those margins attach to the wrong elements.
+  This is the trap to remember when reordering anything else.
+
+This supersedes the previous entry's "deliberately NOT done": that note was
+about collapsing the toolbar behind a disclosure, which needs client state.
+Reordering needed none, and solves the same complaint better — the controls
+stay one tap away instead of behind a toggle.
+
 ## 2026-12-23 — mobile UI/UX review at 375px (design, not just overflow)
 
 The earlier mobile sweep proved nothing *overflows*. This pass judged how the
