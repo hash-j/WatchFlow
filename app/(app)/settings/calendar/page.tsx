@@ -31,7 +31,7 @@ export default async function CalendarSettingsPage({
   const status = (await searchParams).calendar;
 
   return (
-    <section className="rounded-xl border bg-card p-5 shadow-sm sm:p-6">
+    <section className="rounded-xl glass glass-hairline p-5 sm:p-6">
       <h2 className="text-xl font-semibold">Calendar</h2>
       <p className="mt-1 text-sm text-muted-foreground">
         Manage the Google account WatchFlow will use for your primary calendar.

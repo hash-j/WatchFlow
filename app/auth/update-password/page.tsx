@@ -30,7 +30,7 @@ export default function Page() {
     <AuthShell>
       <Suspense
         fallback={
-          <div role="status" className="rounded-xl border bg-card p-8 text-center text-sm text-muted-foreground shadow-sm">
+          <div role="status" className="rounded-xl glass glass-hairline p-8 text-center text-sm text-muted-foreground">
             Validating your recovery link…
           </div>
         }

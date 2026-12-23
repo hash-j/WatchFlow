@@ -19,7 +19,7 @@ export function LibraryMovieCard({ item }: { item: LibraryMovieSummary }) {
     <article
       data-tmdb-id={movie.tmdbId}
       className={cn(
-        "flex min-w-0 flex-col overflow-hidden rounded-xl border bg-card p-2 shadow-sm sm:p-3",
+        "flex min-w-0 flex-col overflow-hidden rounded-xl glass-solid glass-hairline p-2 sm:p-3",
         statusVisual.cardAccentClasses,
       )}
     >

@@ -497,8 +497,8 @@ export function ImportWizard() {
                 active
                   ? "border-primary bg-primary text-primary-foreground"
                   : complete
-                    ? "border-emerald-300 bg-emerald-50 text-emerald-900"
-                    : "bg-card text-muted-foreground"
+                    ? "border-emerald-300 bg-emerald-50 text-emerald-900 dark:border-emerald-900 dark:bg-emerald-950 dark:text-emerald-100"
+                    : "depth text-muted-foreground"
               }`}
             >
               {complete ? <Check className="size-4" aria-hidden="true" /> : <Icon className="size-4" aria-hidden="true" />}
@@ -522,7 +522,7 @@ export function ImportWizard() {
 
       {step === 1 ? (
         <div className="mt-6 space-y-4">
-          <details className="rounded-xl border bg-card">
+          <details className="rounded-xl glass glass-hairline">
             <summary className="flex min-h-12 cursor-pointer list-none items-center px-4 py-3 font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
               What happens during import?
             </summary>

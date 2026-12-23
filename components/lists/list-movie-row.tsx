@@ -28,7 +28,7 @@ export function ListMovieRow({
     (item.movie.releaseDate ? item.movie.releaseDate.slice(0, 4) : null);
 
   return (
-    <li className="grid min-w-0 grid-cols-[4.5rem_minmax(0,1fr)] gap-3 rounded-xl border bg-card p-3 shadow-sm sm:grid-cols-[5rem_minmax(0,1fr)] sm:gap-4 sm:p-4 md:grid-cols-[3rem_5rem_minmax(0,1fr)] lg:grid-cols-[3rem_5rem_minmax(0,1fr)_auto] lg:items-center">
+    <li className="grid min-w-0 grid-cols-[4.5rem_minmax(0,1fr)] gap-3 rounded-xl glass-solid glass-hairline p-3 sm:grid-cols-[5rem_minmax(0,1fr)] sm:gap-4 sm:p-4 md:grid-cols-[3rem_5rem_minmax(0,1fr)] lg:grid-cols-[3rem_5rem_minmax(0,1fr)_auto] lg:items-center">
       <div className="hidden items-center gap-3 md:flex md:flex-col md:items-start">
         <span
           className="grid size-10 shrink-0 place-items-center rounded-full bg-muted text-sm font-semibold"

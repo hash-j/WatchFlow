@@ -1,12 +1,305 @@
 # WatchFlow Project Context
 
 Last updated: 2026-12-23
-Last updated by: Claude Code / Production reminder scheduler activated
+Last updated by: Claude Code / navigation latency and footer leak fixed and SHIPPED to Production
 Purpose: Canonical project handoff and single source of truth for coding agents  
 Current phase: Movies-only WatchFlow v1.0 is LIVE in Production with reminders running. Series/TV and payments remain deferred. Next planned work is the v1.1 UI/UX rebuild, then a mobile app.
-Current branch: `production` (merged from `codex/part-18-production-operations`).
+Current branch: `design/v1.1-glass` (cut from `production`). Not merged. Carries the full v1.1 redesign: depth material app-wide, bento on the dashboard and landing page.
 Current status: WatchFlow v1 is LIVE and fully operational. The Production reminder gate passed owner-observed, and `watchflow-prod-reminders` is now ACTIVE at a one-minute cadence, confirmed ticking with state SUCCESS. `watchflow-prod-calendar` and both dev schedules remain paused. Remaining: the two Google Calendar OAuth values before the calendar schedule is activated, and the planned v1.1 UI/UX rebuild.
 This document records repository evidence, not assumptions about an uninspected Supabase project. Verify relevant statements against current code and update only affected sections after each milestone.
+
+## 2026-12-23 — navigation latency fixed (65% faster) and the footer leak closed
+
+Owner handed the project over with full autonomy and reported two defects:
+pages taking "10 to 15 seconds" to respond to a click, and a double footer.
+Both were measured against Production, not guessed at.
+
+**Measured before (RSC fetch per route, warm, signed in, from Pakistan):**
+dashboard 3285ms, library 4316ms, watch-next 3048ms, schedule 3132ms,
+statistics 3068ms, lists 4198ms, notifications 2238ms, settings 3191ms.
+
+**Three root causes.**
+
+1. **Region mismatch — the dominant cost.** Vercel functions ran in `iad1`
+   (Washington DC) while the Production Supabase project is in AWS
+   **ap-south-1 (Mumbai)** — confirmed from the IPv6 prefix `2406:da18::/32`
+   on `db.<ref>.supabase.co`, and ~60ms round trip from Pakistan. Every query
+   crossed the Pacific at ~230ms, ten-plus times per page. `vercel.json` now
+   pins `regions: ["bom1"]`. The DEV Supabase is in a DIFFERENT region,
+   ap-southeast-1 Singapore (`2406:da12::/32`), so `vercel.watchflow-dev.json`
+   pins `sin1`. **Keep these two in step with their own database, not with
+   each other.**
+2. **`partialPrefetching: false`.** This is NOT "prefetching off" — it is the
+   legacy path that puts dynamic data INTO the prefetch. Under
+   `cacheComponents: true` that makes every prefetch a full server render, so
+   prefetching bought nothing. Set to `true`: a click now paints the route's
+   static shell immediately and streams user data in behind it.
+3. **Footer leak.** `PublicFooter` rendered from the ROOT layout, so a public
+   marketing footer sat underneath every signed-in screen, spanning the full
+   width below the sidebar. It now renders from the public surfaces only: the
+   `(public)` layout and the landing page.
+
+**Measured after (same method, same routes):** dashboard 1341ms, library
+1935ms, watch-next 801ms, schedule 1412ms, statistics 1040ms, lists 703ms,
+notifications 968ms, settings 1097ms. Average ~3.3s to ~1.16s, **about 65%
+faster.** More importantly, a real sidebar click now paints in **31ms** —
+measured with a MutationObserver — because the static shell is prefetched.
+Footer count verified: dashboard 0, privacy 1, landing 1.
+
+**Test decisions, recorded deliberately.** Three tests failed because they
+pinned the defects in place, and all three were corrected rather than worked
+around:
+- `lib/release/part18-operations-unit1.test.ts` and `-unit2a.test.ts` asserted
+  `vercel.json` deep-equals `{$schema}` exactly. Their stated contract is that
+  no Vercel cron exists, so they now assert `$schema` and the absence of
+  `crons`, leaving other keys free.
+- `lib/ux/ui-sweep.test.ts` asserted the footer renders "from the root layout
+  only" — which WAS the bug. It now asserts the footer renders exactly once on
+  each public surface and never in the root, app or settings layouts.
+
+**Shipped to Production** as `095466f`, cherry-picked onto `production` so the
+unreviewed v1.1 design work stayed on its branch. Production deploy Ready and
+verified live. `design/v1.1-glass` was then merged with `production` to keep
+the histories aligned.
+
+**Still open:** the remaining ~1s is server compute and query time, not
+network. The redundant `supabase.auth.getUser()` calls in the data layer
+(lists, settings, notifications, mutations) each cost a round trip; in-region
+that is now ~3ms rather than ~230ms, so they were deliberately NOT changed —
+several are pinned by security guard tests and the gain no longer justifies
+touching them. Revisit only with a measurement showing otherwise.
+
+## 2026-12-23 — chrome brought into the material (sidebar, login, footer, nav)
+
+- Owner reported the login page, sidebar, footer and nav still looking
+  untouched. They were. The earlier glass cutback deliberately reverted chrome
+  to solid and it was never brought back when the depth material landed.
+- **Most of it was one token.** Dark `--sidebar` was pure black (`0 0% 0%`),
+  which is DARKER than the page background and completely flat, so it read as
+  a hole rather than a surface. That token backs the desktop sidebar, the
+  mobile drawer AND the login page's left panel — three "unfinished" screens
+  with one cause.
+- Chrome is now the lowest tier of the ramp instead of an absence of one. Full
+  dark ramp: **chrome 5.5% < page 7.1% < panel 10.5% < raised 14.5%.** Framing
+  recedes, content comes forward. Keep this ordering when adding surfaces.
+- Added `.depth-chrome`, applied to the mobile header, public footer, public
+  header and landing nav, all previously bare `bg-background`.
+- **Test decision, recorded deliberately:** `lib/ux/theme.test.ts` pinned
+  `--sidebar: 0 0% 0%` as a Part 16F-A cinema-theme decision. That assertion
+  was UPDATED, not worked around, because the owner-approved v1.1 redesign
+  supersedes it. The class usage it also pins (`bg-sidebar`,
+  `text-sidebar-foreground`) is unchanged — only the tone behind it moved.
+  Light mode is untouched; its `--sidebar` assertion still passes as written.
+- Scope, unchanged and worth repeating: the MATERIAL and now the CHROME are
+  app-wide. The BENTO LAYOUT is still only `/dashboard` and the landing page;
+  the other 33 routes keep their original layouts.
+- Verification: ESLint clean, `tsc --noEmit` clean, 150 files / 1260 tests
+  pass, dev build Ready, login page confirmed visually.
+
+## 2026-12-23 — depth material: edge clipping fix and final panel conversions
+
+- **Implementation fix worth remembering.** The lit top edge was drawn as a
+  `::before` strip. A pseudo-element is NOT clipped by its parent's
+  `border-radius` (only `overflow: hidden` does that), so on every rounded
+  panel the 1px line ran straight past the corner curve as small ticks. It is
+  now an `inset 0 1px 0 0` box-shadow, which IS clipped by the radius. Keep
+  the edge in the box-shadow; do not reintroduce a pseudo-element. This also
+  removed one pseudo-element per panel, which matters on the 165-item library.
+- Full route audit done: all 35 routes carry the material, directly or through
+  a shared primitive (`Card`, `EmptyState`, `InformationPage`). Auth pages
+  look bare at page level but carry it via their form components.
+- Two panels the earlier sweep had missed, both converted:
+  `lists/list-load-error.tsx` (old `bg-card` + `shadow-sm`; its destructive
+  border is a utility so it still wins over the material's edge colour) and
+  the inactive step chip in `import-wizard.tsx`.
+- Also fixed a pre-existing dark-theme gap found in that file: the completed
+  step chip had no `dark:` variant and rendered near-white green on dark.
+- **Deliberately NOT panels** — do not "fix" these in a future sweep: form
+  controls (input, select, checkbox, button), dialogs, the sticky mobile
+  toolbar, `DataScrollRegion` (holds a scrolling table, must stay opaque),
+  sidebar and mobile nav chrome, and the danger-zone blocks on
+  `/settings/data` (red outline, no fill, intentionally unlike everything
+  else).
+- Scope reminder: the MATERIAL is app-wide; the BENTO LAYOUT is only on
+  `/dashboard` and the landing page. The other 33 routes keep their original
+  layouts.
+- `/protected` is dead Supabase starter-kit scaffolding, never linked, but
+  `lib/auth/routes.test.ts:406` pins its redirect. Left in place.
+- Verification: ESLint clean, `tsc --noEmit` clean, 150 files / 1260 tests
+  pass, dev build Ready, corner clipping confirmed visually.
+
+## 2026-12-23 — depth material APPROVED and rolled across the app
+
+- Owner approved the dark-native depth material on the dashboard and landing
+  page. It now serves every panel in the app.
+- The rollout was ONE CSS change, not a file sweep. The app already routes all
+  of its surfaces through a single class, so `.glass`, `.glass-solid` and
+  `.depth` are simply kept in step inside the components layer. Nothing in
+  `app/` or `components/` needed editing. This is the payoff for treating the
+  surface as a material in one place.
+- One trap found during the rollout: `.glass-hairline::before { content: none }`
+  existed as a no-op from the earlier cutback, and 81 panels still carry that
+  class. Left in place it would have silently suppressed the lit top edge on
+  every one of them. The rule was removed; the class is now undefined and
+  inert, as is `.app-ambient`. Neither needed removing from markup.
+- `--glass-border` and `--glass-scrim` stay defined: `app-shell.tsx`,
+  `mobile-app-navigation.tsx` and the over-artwork scrim still reference them.
+- Current design state of v1.1, for anyone picking this up:
+  - Material: depth (lightness tiers + lit top edge + contact shadow). One
+    system, both themes, tuned from the `--depth-*` token block.
+  - Layout: bento grid on `/dashboard` and the landing page. Other screens
+    keep their existing layouts and simply inherit the material.
+  - `.depth-accent` marks one focal tile per screen. Do not use it twice.
+- Verification: ESLint clean, `tsc --noEmit` clean, 150 files / 1260 tests
+  pass, dev build Ready. Dev smoke: all ten public routes 200,
+  `/dashboard`, `/settings`, `/library`, `/schedule`, `/statistics` redirect
+  to `/auth/login`, `/auth/sign-up` does not 404. The depth classes were
+  confirmed present in the served stylesheet.
+- Still on `design/v1.1-glass`, not merged. Production remains at `ddeb815`
+  with the reminder scheduler running throughout.
+
+## 2026-12-23 — bento kept, neumorphism replaced by a dark-native depth material
+
+- Owner reviewed the neumorphic bento and rejected the material (not the
+  layout): it does not work on the dark theme they actually use. This is the
+  limitation flagged when it was built, now confirmed in practice.
+- Root constraint, worth keeping in mind for every future design pass on this
+  app: **on a dark UI a drop shadow is invisible** — black on near-black. Any
+  style whose depth comes from shadows (neumorphism, glassmorphism, Material
+  elevation) fights this theme. Dark interfaces express elevation as
+  LIGHTNESS: a raised surface is lighter than what it sits on.
+- The `.neu-*` material was removed, not left beside the new one. Replaced by
+  `--depth-*` tokens and `.depth`, `.depth-canvas`, `.depth-raised`,
+  `.depth-well`, `.depth-press`, `.depth-accent`.
+- How depth works: three lightness tiers (page → canvas → tile), a 1px lit
+  hairline along each tile's top edge standing in for light from above, a
+  contact shadow only, and hover that moves a tile UP a tier rather than
+  casting a shadow. On the light theme the same classes shift the work back to
+  a real shadow purely through the token values, so one system serves both.
+- `.depth-accent` is reserved for the single tile that is the point of the
+  screen (Up Next on the dashboard, the hero on the landing page). Artwork
+  sits in a `.depth-well`, pressed in rather than raised.
+- The bento grid itself was kept unchanged. Only the material moved.
+- Still TWO screens only: `/dashboard` and the landing page. The rest of the
+  app remains on the flat `.glass` panel pending approval.
+- Practical note for future sessions: `/dashboard` cannot be screenshotted by
+  an agent, since it requires the owner's sign-in. The landing page is kept on
+  the same material deliberately, so it can serve as the visual proof.
+- Verification: ESLint clean, `tsc --noEmit` clean, 150 files / 1260 tests
+  pass, dev build Ready.
+
+## 2026-12-23 — v1.1 direction changed to bento grid + neumorphism
+
+- Owner chose a new direction after the glass cutback: bento grid layout with a
+  neumorphic material. Applied to TWO screens only — `/dashboard` and the
+  landing page — deliberately, so the direction is judged before any sweep.
+  This follows the lesson recorded in the entry below.
+- New tokens `--neu-*` and classes `.neu`, `.neu-inset`, `.neu-press`,
+  `.neu-base`. The rest of the app still uses the flat `.glass` panel, so the
+  two materials coexist and either one can win.
+- Constraint worth knowing: neumorphism needs a mid-tone parent to extrude
+  from. On the app's near-black background the highlight has nowhere to go, so
+  `.neu-base` supplies a mid tone as a bento canvas rather than changing
+  `--background`. That keeps `lib/ux/theme.test.ts` untouched. The effect is
+  strong in light mode and deliberately subtle in dark.
+- Accessibility: a hairline edge is kept under the soft shadows. Neumorphism
+  normally relies on a low-contrast shadow silhouette as the only boundary,
+  which is not reliable; the edge and the existing focus rings stay.
+- `GlassPanel` gained a `material` variant (flat | neu) with compound
+  variants, so each material carries its own hover behaviour.
+- Dashboard bento: Up Next spans 4 columns and 2 rows, the two stat tiles fill
+  the right column, the actions take a full row and sub-grid inside a labelled
+  section. That section matters: `lib/ux/discoverability.test.ts` requires a
+  "Next actions" heading and caught its loss during the rebuild. The heading
+  was restored rather than the test changed.
+- Verification: ESLint clean, `tsc --noEmit` clean, 150 files / 1260 tests
+  pass, dev build Ready.
+
+## 2026-12-23 — v1.1 design cut back to minimal (supersedes the glass entry below)
+
+- The owner reviewed the full glass rollout and rejected it: too much, looked
+  weird. The material was cut back to a flat, quiet panel — a hairline border
+  and a soft shadow, nothing else.
+- Removed: backdrop blur and saturation, the diagonal sheen, the lit inner
+  edge, the hover glow, the ambient background wash, the blurred poster behind
+  Up Next, the frosted caption bars on movie tiles, the frosted section rails,
+  and the frosted sidebar, mobile header, public header, landing nav and footer.
+- Restored to pre-redesign values: dark `--background` (0 0% 7.058824%) and the
+  sidebar classes. Both `lib/ux/theme.test.ts` assertions were restored with
+  them, so that file pins the original Part 16F-A decisions again. There are no
+  longer any design-contract test edits from this work.
+- Kept, because they were not the problem: the `poster_path, release_date`
+  fields added to `readDashboardData` (the dashboard had no artwork before
+  that), the dashboard layout, the single `GlassPanel` primitive, and the
+  removal of the unreferenced starter scaffolding.
+- `.glass-hairline` and `.app-ambient` remain as no-op classes so that no
+  layout needed editing to calm the design. `GlassPanel` lost its unused
+  `backdrop` prop.
+- Lesson for the next design pass: the owner approved the material on ONE page,
+  but approving a prototype is not approving it applied to 49 files. Roll out a
+  visual direction to a couple of screens and re-check before sweeping.
+- Verification after the cutback: ESLint clean, `tsc --noEmit` clean, 150 files
+  / 1260 tests pass, dev build Ready.
+
+## 2026-12-23 — v1.1 glass design rolled across the app
+
+- Branch `design/v1.1-glass`, cut from `production`. Production is untouched
+  throughout: no merge, no Production env or schema change, reminder scheduler
+  still ticking. Review surface is the dev Vercel project `watchflow-dev-ops`.
+- Root cause of the flat dashboard found and fixed: all five selects in
+  `readDashboardData` (`lib/library/supabase-overview.ts`) requested
+  `movies(id, tmdb_id, title)`, so poster paths were never fetched. The home
+  screen had no artwork to render. Added `poster_path, release_date`.
+- Glass is implemented as a material, not a theme. Everything lives in the
+  `--glass-*` token block in `app/globals.css` plus one `GlassPanel`
+  primitive, so the whole app retunes or reverts from one place.
+- Materials available:
+  - `.glass` — the real thing, with `backdrop-filter`. Structural surfaces only.
+  - `.glass-solid` — identical rim, sheen and lit edge, no backdrop-filter. Use
+    for surfaces that repeat per item (library cards, list rows, notification
+    feed), where blur would composite once per item for no visible gain.
+  - `.glass-lift` — the interactive hover: pane thickens, catches the accent.
+  - `.glass-scrim` / `backdrop` prop — artwork behind glass, with a scrim so
+    text keeps contrast.
+- Rollout went through the shared primitives rather than page by page: `Card`
+  and `EmptyState` carry glass into every auth form, settings panel and empty
+  screen. A sweep then converted the repeated
+  `rounded-xl border bg-card ... shadow-sm` idiom across 49 files, dropping the
+  utility shadow so the material's own shadow applies.
+- Deliberately left solid: data tables (`DataScrollRegion`) and the sticky
+  mobile toolbar. Glass behind dense tabular text costs readability for no gain.
+- Phones drop `--glass-blur` from 30px to 16px under 768px. `backdrop-filter`
+  is the expensive part and compounds per layer.
+- Motion is `gsap.from()` inside `gsap.matchMedia()` (`components/ui/motion.tsx`):
+  the finished state is the natural DOM state, so nothing is stuck invisible if
+  JS fails, and reduced-motion users get the final layout immediately.
+- Removed unreferenced Supabase starter scaffolding: `hero.tsx`,
+  `placeholder-page.tsx`, `next-logo.tsx`, `supabase-logo.tsx` and
+  `components/tutorial/`. `/protected`, `deploy-button.tsx` and
+  `env-var-warning.tsx` were KEPT: `lib/auth/routes.test.ts` pins the
+  `/protected` redirect, so removing that route is a product decision.
+- Two tests in `lib/ux/theme.test.ts` were updated, not deleted: that file reads
+  component source as text to pin Part 16F-A design decisions, so the dark
+  `--background` value and the sidebar class string moved with the design. It
+  still pins the palette and the sidebar token usage.
+- Verification: ESLint clean, `tsc --noEmit` clean, 150 files / 1260 tests pass,
+  Vercel dev build Ready. Dev smoke: `/`, `/auth/login`, `/auth/sign-up`,
+  `/auth/forgot-password`, `/auth/reset-password`, `/privacy`, `/terms`,
+  `/about`, `/support` all 200; `/dashboard`, `/settings`, `/library` redirect
+  to `/auth/login`. `/auth/sign-up` does not 404.
+- A local production build still cannot run on this host (Windows Application
+  Control blocks Next's SWC binary), so the Vercel dev build remains the real
+  build check. See the note at the Part 18 entry.
+- Public pages are now done too. `InformationPage` wraps its body in a glass
+  panel, which covers Privacy, Terms, Support, Account deletion and About from
+  one component; the public layout header and landing nav are frosted sticky
+  bars; both public surfaces carry the ambient wash. `PublicFooter` lives in
+  the ROOT layout, so its glass treatment reaches every screen.
+- Gotcha worth remembering: `GlassPanel` renders its children inside its own
+  wrapper div. Layout classes that act on direct children (`space-y-*`, `flex`)
+  must go on an inner element, not on the panel. This bit twice.
+- Outstanding: the mobile app follows the UI work. `/protected` and its two
+  starter components are still present by choice.
 
 ## 2026-12-23 — Production reminder scheduler ACTIVATED
 

@@ -28,10 +28,10 @@ function ScheduleLoading() {
   return (
     <div className="mt-8 grid gap-6 lg:grid-cols-[22rem_1fr]" aria-busy="true">
       <span className="sr-only">Loading your schedule</span>
-      <div className="h-96 animate-pulse rounded-xl border bg-card" />
+      <div className="h-96 animate-pulse rounded-xl glass glass-hairline" />
       <div className="space-y-4">
         {Array.from({ length: 3 }).map((_, index) => (
-          <div key={index} className="h-28 animate-pulse rounded-xl border bg-card" />
+          <div key={index} className="h-28 animate-pulse rounded-xl glass glass-hairline" />
         ))}
       </div>
     </div>
@@ -63,7 +63,7 @@ function ScheduleSection({
       ) : (
         <ul className="mt-3 space-y-3">
           {items.map((item) => (
-            <li key={item.libraryId} className="rounded-xl border bg-card p-4 shadow-sm">
+            <li key={item.libraryId} className="rounded-xl glass glass-hairline p-4">
               <Link
                 href={`/library/${item.movie.id}`}
                 className="font-semibold hover:underline"
@@ -109,7 +109,7 @@ async function ScheduleWorkspace() {
 
   if (data.movieOptions.length === 0) {
     return (
-      <div className="mt-8 rounded-xl border bg-card px-4 py-8 text-center shadow-sm sm:p-10">
+      <div className="mt-8 rounded-xl glass glass-hairline px-4 py-8 text-center sm:p-10">
         <CalendarClock className="mx-auto size-9 text-muted-foreground" aria-hidden="true" />
         <h2 className="mt-4 text-lg font-semibold">
           Add a movie to your library before scheduling it.
@@ -162,7 +162,7 @@ async function ScheduleWorkspace() {
             />
           </>
         ) : (
-          <div className="rounded-xl border bg-card px-4 py-8 text-center shadow-sm sm:p-8">
+          <div className="rounded-xl glass glass-hairline px-4 py-8 text-center sm:p-8">
             <CalendarClock
               className="mx-auto size-8 text-muted-foreground"
               aria-hidden="true"

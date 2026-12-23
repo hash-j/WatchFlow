@@ -18,7 +18,7 @@ function QueueLoading() {
     <div className="mt-8 space-y-3" aria-busy="true">
       <span className="sr-only">Loading your Watch Next queue</span>
       {Array.from({ length: 3 }).map((_, index) => (
-        <div key={index} className="h-32 animate-pulse rounded-xl border bg-card" />
+        <div key={index} className="h-32 animate-pulse rounded-xl glass glass-hairline" />
       ))}
     </div>
   );
@@ -68,7 +68,7 @@ async function WatchNextQueue() {
           return (
           <li
             key={item.libraryId}
-            className="grid min-w-0 grid-cols-[5rem_minmax(0,1fr)] gap-3 rounded-xl border bg-card p-3 shadow-sm sm:grid-cols-[6rem_minmax(0,1fr)] sm:gap-4 sm:p-4 md:grid-cols-[2.5rem_5rem_minmax(0,1fr)_auto] md:items-center"
+            className="grid min-w-0 grid-cols-[5rem_minmax(0,1fr)] gap-3 rounded-xl glass glass-hairline p-3 sm:grid-cols-[6rem_minmax(0,1fr)] sm:gap-4 sm:p-4 md:grid-cols-[2.5rem_5rem_minmax(0,1fr)_auto] md:items-center"
           >
             <span className="hidden size-10 place-items-center rounded-full bg-muted text-sm font-semibold md:grid">
               {index + 1}

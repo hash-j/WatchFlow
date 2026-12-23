@@ -49,7 +49,7 @@ function CustomListsLoading() {
     <section
       aria-busy="true"
       aria-labelledby="custom-lists-loading-heading"
-      className="mt-10 rounded-xl border bg-card p-5 shadow-sm sm:p-6"
+      className="mt-10 rounded-xl glass glass-hairline p-5 sm:p-6"
     >
       <h2 id="custom-lists-loading-heading" className="text-xl font-semibold">
         Custom Lists
@@ -92,7 +92,7 @@ async function MovieCustomLists({
     return (
       <section
         aria-labelledby="custom-lists-heading"
-        className="mt-10 rounded-xl border bg-card p-5 shadow-sm sm:p-6"
+        className="mt-10 rounded-xl glass glass-hairline p-5 sm:p-6"
       >
         <h2 id="custom-lists-heading" className="text-xl font-semibold">
           Custom Lists
@@ -108,7 +108,7 @@ async function MovieCustomLists({
     return (
       <section
         aria-labelledby="custom-lists-heading"
-        className="mt-10 rounded-xl border bg-card p-5 shadow-sm sm:p-6"
+        className="mt-10 rounded-xl glass glass-hairline p-5 sm:p-6"
       >
         <h2 id="custom-lists-heading" className="text-xl font-semibold">
           Custom Lists
@@ -261,7 +261,7 @@ async function MovieDetail({ params }: MovieDetailPageProps) {
           </p>
         )}
 
-        <section className="mt-10 rounded-xl border bg-card p-5 shadow-sm sm:p-6">
+        <section className="mt-10 rounded-xl glass glass-hairline p-5 sm:p-6">
           <div className="mb-6">
             <h2 className="text-xl font-semibold">Your WatchFlow details</h2>
             <p className="mt-1 text-sm text-muted-foreground">

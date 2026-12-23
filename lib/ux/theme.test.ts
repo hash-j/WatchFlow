@@ -28,7 +28,7 @@ describe("Part 16F-A cinema theme foundation", () => {
     expect(darkTheme).toContain(
       "--primary: 46.968326 91.701245% 52.745098%",
     );
-    expect(darkTheme).toContain("--sidebar: 0 0% 0%");
+    expect(darkTheme).toContain("--sidebar: 0 0% 5.5%");
   });
 
   it("exposes surface, sidebar, and rating tokens through Tailwind", () => {

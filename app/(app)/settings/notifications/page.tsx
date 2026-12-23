@@ -12,7 +12,7 @@ export default async function NotificationSettingsPage() {
   const vapidPublicKey = getVapidPublicKey();
 
   return (
-    <section className="rounded-xl border bg-card p-5 shadow-sm sm:p-6">
+    <section className="rounded-xl glass glass-hairline p-5 sm:p-6">
       <h2 className="text-xl font-semibold">Notifications</h2>
       <p className="mt-1 text-sm text-muted-foreground">
         Control notification categories and delivery for your account.

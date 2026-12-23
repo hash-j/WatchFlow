@@ -1,59 +1,284 @@
 import Link from "next/link";
 import { Suspense } from "react";
-import { CalendarDays, Dices, ListOrdered, Search } from "lucide-react";
+import {
+  ArrowRight,
+  CalendarDays,
+  Dices,
+  ListOrdered,
+  Search,
+} from "lucide-react";
 
+import { MoviePoster } from "@/components/movies/movie-poster";
+import { MovieTile } from "@/components/movies/movie-tile";
 import { Button } from "@/components/ui/button";
+import { GlassPanel } from "@/components/ui/glass";
+import { CountUp, Reveal, Stagger } from "@/components/ui/motion";
 import { PageContainer, PageHeader } from "@/components/ui/responsive-layout";
 import { getDashboardData } from "@/lib/library/supabase-overview";
 import { normalizeTimeZone } from "@/lib/library/timezone";
+import { getMovieReleaseYear } from "@/lib/movies/images";
 import type { LibraryMovie } from "@/lib/movies/types";
 import { getAuthContext } from "@/lib/supabase/auth";
 import { formatUserDateTime } from "@/lib/settings/formatting";
 import { DEFAULT_USER_PREFERENCES } from "@/lib/settings/types";
 
-function DashboardLoading() {
+/**
+ * The bento canvas. Neumorphic panels extrude from a parent of the same
+ * tone, so the tiles need this mid-tone surface underneath to read as raised
+ * rather than as flat rectangles.
+ */
+function BentoCanvas({ children }: { children: React.ReactNode }) {
   return (
-    <div className="space-y-8" aria-busy="true">
-      <span className="sr-only">Loading your dashboard</span>
-      <div className="h-24 animate-pulse rounded-xl bg-muted" />
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {Array.from({ length: 4 }).map((_, index) => (
-          <div key={index} className="h-44 animate-pulse rounded-xl border bg-card" />
-        ))}
+    <div className="depth-canvas rounded-3xl p-4 sm:p-6">
+      <div className="grid grid-cols-2 gap-4 sm:gap-5 lg:grid-cols-6">
+        {children}
       </div>
     </div>
   );
 }
 
-function MovieList({
-  items,
-  emptyMessage,
-  detail,
+function DashboardLoading() {
+  return (
+    <div className="space-y-8" aria-busy="true">
+      <span className="sr-only">Loading your dashboard</span>
+      <div className="depth-canvas rounded-3xl p-4 sm:p-6">
+        <div className="grid grid-cols-2 gap-4 sm:gap-5 lg:grid-cols-6">
+          <div className="depth col-span-2 h-64 animate-pulse rounded-2xl lg:col-span-4 lg:row-span-2" />
+          <div className="depth col-span-1 h-28 animate-pulse rounded-2xl lg:col-span-2" />
+          <div className="depth col-span-1 h-28 animate-pulse rounded-2xl lg:col-span-2" />
+          {Array.from({ length: 3 }).map((_, index) => (
+            <div
+              key={index}
+              className="depth col-span-2 h-20 animate-pulse rounded-xl sm:col-span-1 lg:col-span-2"
+            />
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** A single honest number. Capped list lengths are never shown as totals. */
+function StatTile({
+  label,
+  value,
+  hint,
+  href,
+  className,
 }: {
-  items: LibraryMovie[];
-  emptyMessage: string;
-  detail?: (item: LibraryMovie) => string | null;
+  label: string;
+  value: number;
+  hint: string;
+  href: string;
+  className?: string;
 }) {
-  if (items.length === 0) {
-    return <p className="mt-4 text-sm text-muted-foreground">{emptyMessage}</p>;
+  return (
+    <GlassPanel material="depth" interactive className={className}>
+      <Link
+        href={href}
+        className="block rounded-lg p-5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+      >
+        <p className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+          {label}
+        </p>
+        <p className="mt-2 text-3xl font-semibold tabular-nums tracking-tight">
+          <CountUp value={value} />
+        </p>
+        <p className="mt-1 text-xs text-muted-foreground">{hint}</p>
+      </Link>
+    </GlassPanel>
+  );
+}
+
+function QuickAction({
+  href,
+  icon: Icon,
+  title,
+  description,
+  className,
+}: {
+  href: string;
+  icon: typeof Search;
+  title: string;
+  description: string;
+  className?: string;
+}) {
+  return (
+    <GlassPanel material="depth" variant="tile" interactive className={className}>
+      <Link
+        href={href}
+        className="flex min-h-[4.5rem] items-center gap-4 rounded-xl p-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+      >
+        <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-primary/15 text-primary">
+          <Icon className="size-5" aria-hidden="true" />
+        </span>
+        <span className="min-w-0">
+          <span className="block text-sm font-semibold">{title}</span>
+          <span className="block truncate text-xs text-muted-foreground">
+            {description}
+          </span>
+        </span>
+        <ArrowRight
+          className="ml-auto size-4 shrink-0 text-muted-foreground"
+          aria-hidden="true"
+        />
+      </Link>
+    </GlassPanel>
+  );
+}
+
+/** The feature tile: the one movie the app thinks you should watch next. */
+function UpNext({
+  item,
+  className,
+}: {
+  item: LibraryMovie | undefined;
+  className?: string;
+}) {
+  if (!item) {
+    return (
+      <GlassPanel
+        material="depth"
+        as="section"
+        aria-labelledby="dashboard-up-next-heading"
+        className={className}
+      >
+        <div className="flex h-full flex-col justify-center p-6 sm:p-8">
+          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-primary/80">
+            Up next
+          </p>
+          <h2
+            id="dashboard-up-next-heading"
+            className="mt-2 text-2xl font-semibold tracking-tight"
+          >
+            Nothing queued yet
+          </h2>
+          <p className="mt-2 max-w-md text-sm leading-6 text-muted-foreground">
+            Add a movie to Watch Next and it will appear here, ready to start.
+          </p>
+          <div className="mt-5">
+            <Button asChild>
+              <Link href="/search">
+                <Search className="size-4" aria-hidden="true" />
+                Find a movie
+              </Link>
+            </Button>
+          </div>
+        </div>
+      </GlassPanel>
+    );
   }
 
+  const { movie } = item;
+  const year = getMovieReleaseYear(movie.releaseDate);
+
   return (
-    <ul className="mt-4 space-y-3">
-      {items.map((item) => (
-        <li key={item.libraryId}>
-          <Link
-            href={`/library/${item.movie.id}`}
-            className="text-sm font-medium hover:underline"
+    <GlassPanel
+      material="depth"
+      as="section"
+      aria-labelledby="dashboard-up-next-heading"
+      className={className}
+    >
+      <div className="flex h-full flex-col gap-5 p-5 sm:flex-row sm:gap-6 sm:p-6">
+        <Link
+          href={`/library/${movie.id}`}
+          className="group w-32 shrink-0 self-start rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background sm:w-40"
+        >
+          {/* The poster is pressed into the surface rather than raised, so it
+              reads as sitting in the panel instead of floating on it. */}
+          <div className="depth-well overflow-hidden rounded-xl p-2">
+            <div className="overflow-hidden rounded-lg">
+              <MoviePoster
+                path={movie.posterPath}
+                title={movie.title}
+                priority
+                sizes="(max-width: 640px) 35vw, 160px"
+              />
+            </div>
+          </div>
+        </Link>
+
+        <div className="flex min-w-0 flex-col">
+          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-primary/80">
+            Up next
+          </p>
+          <h2
+            id="dashboard-up-next-heading"
+            className="mt-2 text-balance break-words text-2xl font-semibold leading-tight tracking-tight sm:text-3xl"
           >
-            {item.movie.title}
-          </Link>
-          {detail?.(item) ? (
-            <p className="text-xs text-muted-foreground">{detail(item)}</p>
+            <Link
+              href={`/library/${movie.id}`}
+              className="rounded hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              {movie.title}
+            </Link>
+          </h2>
+          <p className="mt-2 text-sm text-muted-foreground">
+            {year ?? "Release date unavailable"}
+            {movie.runtimeMinutes ? ` · ${movie.runtimeMinutes} min` : ""}
+          </p>
+          {movie.overview ? (
+            <p className="mt-3 line-clamp-3 max-w-xl break-words text-sm leading-6 text-muted-foreground">
+              {movie.overview}
+            </p>
           ) : null}
-        </li>
-      ))}
-    </ul>
+          <div className="mt-auto flex flex-wrap gap-3 pt-5">
+            <Button asChild>
+              <Link href="/watch-next">
+                <ListOrdered className="size-4" aria-hidden="true" />
+                Open Watch Next
+              </Link>
+            </Button>
+            <Button asChild variant="outline">
+              <Link href={`/library/${movie.id}`}>View details</Link>
+            </Button>
+          </div>
+        </div>
+      </div>
+    </GlassPanel>
+  );
+}
+
+function TileSection({
+  id,
+  title,
+  href,
+  linkLabel,
+  items,
+  emptyMessage,
+  meta,
+}: {
+  id: string;
+  title: string;
+  href: string;
+  linkLabel: string;
+  items: LibraryMovie[];
+  emptyMessage: string;
+  meta?: (item: LibraryMovie) => string | null;
+}) {
+  return (
+    <section aria-labelledby={id}>
+      <div className="flex flex-wrap items-end justify-between gap-2">
+        <h2 id={id} className="text-lg font-semibold tracking-tight">
+          {title}
+        </h2>
+        <Button asChild variant="ghost" size="sm">
+          <Link href={href}>{linkLabel}</Link>
+        </Button>
+      </div>
+
+      {items.length === 0 ? (
+        <GlassPanel className="mt-4 p-5">
+          <p className="text-sm text-muted-foreground">{emptyMessage}</p>
+        </GlassPanel>
+      ) : (
+        <Stagger className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
+          {items.map((item) => (
+            <MovieTile key={item.libraryId} item={item} meta={meta?.(item)} />
+          ))}
+        </Stagger>
+      )}
+    </section>
   );
 }
 
@@ -64,8 +289,18 @@ async function DashboardContent() {
   const data = await getDashboardData(user.id, timezone);
   const preferences = data.preferences ?? DEFAULT_USER_PREFERENCES;
 
+  const showtime = (item: LibraryMovie) =>
+    item.scheduledFor
+      ? formatUserDateTime(
+          item.scheduledFor,
+          normalizeTimeZone(item.scheduleTimezone, timezone),
+          preferences.dateFormat,
+          preferences.timeFormat,
+        )
+      : null;
+
   return (
-    <div className="space-y-8">
+    <div className="space-y-10">
       <PageHeader
         eyebrow={<>Welcome{profileName ? `, ${profileName}` : " to WatchFlow"}</>}
         title="Dashboard"
@@ -73,116 +308,112 @@ async function DashboardContent() {
         className="mb-0"
       />
 
-      <section
-        aria-labelledby="dashboard-next-actions-heading"
-        className="rounded-xl border bg-card p-5 shadow-sm sm:p-6"
-      >
-        <div>
-          <h2 id="dashboard-next-actions-heading" className="text-xl font-semibold">
-            Next actions
-          </h2>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Start with the action that best matches what you want to do now.
-          </p>
-        </div>
-        <div className="mt-5 grid gap-3 sm:grid-cols-3">
-          <Button asChild className="min-h-12 justify-start">
-            <Link href={data.nextMovie.length > 0 ? "/watch-next" : "/search"}>
-              {data.nextMovie.length > 0 ? (
-                <ListOrdered className="size-4" aria-hidden="true" />
-              ) : (
-                <Search className="size-4" aria-hidden="true" />
-              )}
-              {data.nextMovie.length > 0 ? "Open Watch Next" : "Search for a Movie"}
-            </Link>
-          </Button>
-          <Button asChild variant="outline" className="min-h-12 justify-start">
-            <Link href="/picker">
-              <Dices className="size-4" aria-hidden="true" />
-              Pick a Movie
-            </Link>
-          </Button>
-          <Button asChild variant="outline" className="min-h-12 justify-start">
-            <Link href="/schedule">
-              <CalendarDays className="size-4" aria-hidden="true" />
-              Schedule a Movie
-            </Link>
-          </Button>
-        </div>
-      </section>
-
-      <section aria-labelledby="dashboard-overview-heading">
-        <div className="flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
-          <div>
-            <h2 id="dashboard-overview-heading" className="text-xl font-semibold">
-              Your viewing overview
+      <Reveal>
+        <BentoCanvas>
+          <UpNext
+            item={data.nextMovie[0]}
+            className="depth-accent col-span-2 lg:col-span-4 lg:row-span-2"
+          />
+          <StatTile
+            label="In your library"
+            value={data.libraryCount}
+            hint={data.libraryCount === 1 ? "movie saved" : "movies saved"}
+            href="/library"
+            className="col-span-1 lg:col-span-2"
+          />
+          <StatTile
+            label="Planned today"
+            value={data.scheduledToday.length}
+            hint={
+              data.scheduledToday.length === 1
+                ? "movie night scheduled"
+                : "movie nights scheduled"
+            }
+            href="/schedule"
+            className="col-span-1 lg:col-span-2"
+          />
+          {/* The actions keep their own labelled region. It spans the full
+              bento row and sub-grids inside, so the landmark survives the
+              grid layout rather than being flattened into it. */}
+          <section
+            aria-labelledby="dashboard-next-actions-heading"
+            className="col-span-2 lg:col-span-6"
+          >
+            <h2 id="dashboard-next-actions-heading" className="sr-only">
+              Next actions
             </h2>
-            <p className="mt-1 text-sm text-muted-foreground">
-              {data.libraryCount} {data.libraryCount === 1 ? "movie" : "movies"} in your Library
-            </p>
-          </div>
-          <Button asChild variant="ghost" size="sm">
-            <Link href="/library">Open Library</Link>
-          </Button>
-        </div>
-        <div className="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          <article className="min-w-0 rounded-xl border bg-card p-4 shadow-sm sm:p-5">
-            <h3 className="font-semibold">Next movie</h3>
-            <MovieList
-              items={data.nextMovie}
-              emptyMessage="Nothing is in Watch Next. Add a Library movie when you plan to watch it soon."
-              detail={() => "First in Watch Next"}
-            />
-          </article>
-          <article className="min-w-0 rounded-xl border bg-card p-4 shadow-sm sm:p-5">
-            <h3 className="font-semibold">Scheduled today</h3>
-            <MovieList
-              items={data.scheduledToday}
-              emptyMessage="Nothing is planned for today."
-              detail={(item) =>
-                item.scheduledFor
-                  ? formatUserDateTime(
-                      item.scheduledFor,
-                      normalizeTimeZone(item.scheduleTimezone, timezone),
-                      preferences.dateFormat,
-                      preferences.timeFormat,
-                    )
-                  : null
-              }
-            />
-          </article>
-          <article className="min-w-0 rounded-xl border bg-card p-4 shadow-sm sm:p-5">
-            <h3 className="font-semibold">Recently added</h3>
-            <MovieList
-              items={data.recentlyAdded}
-              emptyMessage="Your Library is empty. Search for a movie to get started."
-            />
-          </article>
-          <article className="min-w-0 rounded-xl border bg-card p-4 shadow-sm sm:p-5">
-            <h3 className="font-semibold">Recently watched</h3>
-            <MovieList
-              items={data.recentlyWatched}
-              emptyMessage="No watched movies yet. Mark a movie as Watched to build recent activity."
-              detail={(item) =>
-                item.personalRating !== null
-                  ? `Your rating: ${item.personalRating}/10`
-                  : null
-              }
-            />
-          </article>
-        </div>
-      </section>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3 sm:gap-5">
+              <QuickAction
+                href={data.nextMovie.length > 0 ? "/watch-next" : "/search"}
+                icon={data.nextMovie.length > 0 ? ListOrdered : Search}
+                title={
+                  data.nextMovie.length > 0 ? "Watch Next" : "Search movies"
+                }
+                description={
+                  data.nextMovie.length > 0
+                    ? "Your queue, in order"
+                    : "Find something to add"
+                }
+              />
+              <QuickAction
+                href="/picker"
+                icon={Dices}
+                title="Pick for me"
+                description="Let WatchFlow choose"
+              />
+              <QuickAction
+                href="/schedule"
+                icon={CalendarDays}
+                title="Schedule"
+                description="Plan a movie night"
+              />
+            </div>
+          </section>
+        </BentoCanvas>
+      </Reveal>
+
+      <TileSection
+        id="dashboard-tonight-heading"
+        title="Planned today"
+        href="/schedule"
+        linkLabel="Open Schedule"
+        items={data.scheduledToday}
+        emptyMessage="Nothing is planned for today."
+        meta={showtime}
+      />
+
+      <div className="grid gap-10 xl:grid-cols-2">
+        <TileSection
+          id="dashboard-recent-heading"
+          title="Recently added"
+          href="/library"
+          linkLabel="Open Library"
+          items={data.recentlyAdded}
+          emptyMessage="Your Library is empty. Search for a movie to get started."
+        />
+        <TileSection
+          id="dashboard-watched-heading"
+          title="Recently watched"
+          href="/library"
+          linkLabel="Open Library"
+          items={data.recentlyWatched}
+          emptyMessage="No watched movies yet. Mark a movie as Watched to build recent activity."
+          meta={(item) =>
+            item.personalRating !== null ? `Your rating: ${item.personalRating}/10` : null
+          }
+        />
+      </div>
 
       {profileLoadFailed || !profile || !user.email ? (
-        <section className="rounded-xl border border-dashed p-4 text-sm text-muted-foreground">
-          <p>
+        <GlassPanel as="section" className="border-dashed p-5">
+          <p className="text-sm text-muted-foreground">
             Some account details are temporarily unavailable. Your movie tools
             are still available; open Settings to review your profile later.
           </p>
           <Button asChild variant="outline" size="sm" className="mt-3">
             <Link href="/settings">Open Settings</Link>
           </Button>
-        </section>
+        </GlassPanel>
       ) : null}
     </div>
   );
@@ -190,7 +421,7 @@ async function DashboardContent() {
 
 export default function DashboardPage() {
   return (
-    <PageContainer className="max-w-6xl">
+    <PageContainer className="max-w-7xl">
       <Suspense fallback={<DashboardLoading />}>
         <DashboardContent />
       </Suspense>

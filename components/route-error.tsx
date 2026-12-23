@@ -24,7 +24,7 @@ export function RouteError({
       role="alert"
       aria-live="assertive"
     >
-      <div className="min-w-0 w-full rounded-xl border bg-card p-4 text-center shadow-sm sm:p-8">
+      <div className="min-w-0 w-full rounded-xl glass glass-hairline p-4 text-center sm:p-8">
         <h1 className="break-words text-xl font-semibold sm:text-2xl">{title}</h1>
         <p className="mt-2 break-words text-sm leading-6 text-muted-foreground">{description}</p>
         <ResponsiveActions className="mx-auto mt-6 max-w-md justify-center">

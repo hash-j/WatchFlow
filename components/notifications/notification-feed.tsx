@@ -112,7 +112,7 @@ export function NotificationFeed({
             <li
               key={notification.id}
               className={cn(
-                "rounded-xl border bg-card p-4 shadow-sm sm:p-5",
+                "rounded-xl glass-solid glass-hairline p-4 sm:p-5",
                 unread && "border-primary/40 bg-primary/[0.03]",
               )}
             >

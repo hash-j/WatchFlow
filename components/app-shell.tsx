@@ -28,9 +28,9 @@ export function AppShell({
 
   return (
     <div className="min-h-svh bg-background lg:grid lg:grid-cols-[17rem_minmax(0,1fr)]">
-      <aside className="sticky top-0 hidden h-svh border-r border-white/10 bg-sidebar text-sidebar-foreground lg:block">
+      <aside className="sticky top-0 hidden h-svh border-r border-[hsl(var(--depth-edge))] bg-sidebar text-sidebar-foreground lg:block">
         <div className="flex h-full flex-col">
-          <div className="flex h-16 items-center justify-between gap-4 border-b border-white/10 px-5">
+          <div className="flex h-16 items-center justify-between gap-4 border-b border-[hsl(var(--glass-border))] px-5">
             <Link
               href="/dashboard"
               className="flex items-center gap-2 rounded-md font-semibold tracking-tight focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-active focus-visible:ring-offset-2 focus-visible:ring-offset-sidebar"
@@ -48,7 +48,7 @@ export function AppShell({
             unreadCount={unreadNotificationCount}
           />
 
-          <div className="border-t border-white/10 p-4">
+          <div className="border-t border-[hsl(var(--glass-border))] p-4">
             <UserAvatar ownerId={ownerId} path={avatarPath} name={profileName} email={email} className="mb-3" />
             <p className="break-words text-sm font-medium">{identity}</p>
             {profileName && email ? (

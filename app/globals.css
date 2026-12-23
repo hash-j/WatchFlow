@@ -41,6 +41,25 @@
     --chart-4: 276 62% 58%;
     --chart-5: 342 68% 52%;
     --radius: 0.75rem;
+
+    /* Panel surface. Minimal by intent; see the components layer below. */
+    --glass-shadow: 0 1px 2px hsl(220 39% 11% / 0.04), 0 8px 24px -16px hsl(220 39% 11% / 0.1);
+    --glass-border: 220 13% 45% / 0.14;
+    --glass-scrim: 0 0% 100% / 0.6;
+
+    /* Depth material. Elevation is expressed as lightness first and shadow
+       second, so the same system works on both themes. On light, a shadow
+       carries most of the lift. */
+    --depth-canvas: 220 16% 95%;
+    --depth-1: 0 0% 100%;
+    --depth-2: 0 0% 100%;
+    --depth-well: 220 14% 94%;
+    --depth-edge: 220 13% 45% / 0.14;
+    --depth-edge-hover: 220 13% 45% / 0.3;
+    --depth-hairline: 0 0% 100% / 0;
+    --depth-shadow: 0 1px 2px hsl(220 39% 11% / 0.05), 0 10px 28px -18px hsl(220 39% 11% / 0.22);
+    --depth-shadow-hover: 0 1px 2px hsl(220 39% 11% / 0.06), 0 16px 36px -20px hsl(220 39% 11% / 0.3);
+    --depth-accent: 47 92% 38% / 0.5;
   }
   .dark {
     --background: 0 0% 7.058824%;
@@ -68,7 +87,7 @@
     --border: 0 0% 17.254902%;
     --input: 0 0% 25%;
     --ring: 46.968326 91.701245% 52.745098%;
-    --sidebar: 0 0% 0%;
+    --sidebar: 0 0% 5.5%;
     --sidebar-foreground: 0 0% 96.078431%;
     --sidebar-muted: 0 0% 62.745098%;
     --sidebar-active: 46.968326 91.701245% 52.745098%;
@@ -79,6 +98,23 @@
     --chart-3: 38 92% 58%;
     --chart-4: 282 72% 70%;
     --chart-5: 342 75% 65%;
+
+    --glass-shadow: 0 1px 2px hsl(0 0% 0% / 0.4), 0 8px 24px -16px hsl(0 0% 0% / 0.5);
+    --glass-border: 0 0% 100% / 0.08;
+    --glass-scrim: 0 0% 4% / 0.62;
+
+    /* On dark, black-on-near-black shadows do nothing. Elevation is carried
+       by lightness and a lit top edge instead. */
+    --depth-canvas: 0 0% 5.5%;
+    --depth-1: 0 0% 10.5%;
+    --depth-2: 0 0% 14.5%;
+    --depth-well: 0 0% 7.5%;
+    --depth-edge: 0 0% 100% / 0.07;
+    --depth-edge-hover: 0 0% 100% / 0.16;
+    --depth-hairline: 0 0% 100% / 0.1;
+    --depth-shadow: 0 1px 2px hsl(0 0% 0% / 0.5);
+    --depth-shadow-hover: 0 1px 2px hsl(0 0% 0% / 0.6);
+    --depth-accent: 47 92% 53% / 0.45;
   }
 }
 
@@ -127,6 +163,112 @@
   input[type="checkbox"],
   input[type="radio"] {
     accent-color: hsl(var(--primary));
+  }
+}
+
+@layer components {
+  /* ---- The app's one panel material --------------------------------------
+     Built for a dark UI. A drop shadow on a near-black background is
+     invisible, so elevation is expressed the way dark interfaces actually do
+     it: a raised surface is LIGHTER than what it sits on, with a hairline
+     along its top edge standing in for light from above.
+
+     The same classes serve the light theme, where the tokens shift the work
+     back to a real shadow.
+
+     `.glass` and `.glass-solid` are the names already applied across the
+     app; `.depth` is the same material under its own name. They are kept in
+     step here rather than swept through every file. */
+  .glass,
+  .glass-solid,
+  .depth {
+    position: relative;
+    background-color: hsl(var(--depth-1));
+    border: 1px solid hsl(var(--depth-edge));
+    /* The lit top edge, which is what sells elevation on dark, is drawn as
+       an INSET shadow rather than a pseudo-element: an inset shadow is
+       clipped by border-radius, so it follows the panel's rounded corners.
+       A ::before strip is not clipped and runs past them. */
+    box-shadow:
+      var(--depth-shadow),
+      inset 0 1px 0 0 hsl(var(--depth-hairline));
+  }
+
+  /* The surface a nested set of panels sits on, so they read as raised
+     against it. Needed for the bento; ordinary pages sit on --background,
+     which is already darker than a panel. */
+  .depth-canvas {
+    background-color: hsl(var(--depth-canvas));
+  }
+
+  /* One step further out of the page. */
+  .glass-strong,
+  .depth-raised {
+    background-color: hsl(var(--depth-2));
+  }
+
+  /* Pressed into the page: for wells that hold content, such as artwork. */
+  .depth-well {
+    background-color: hsl(var(--depth-well));
+    border: 1px solid hsl(var(--depth-edge));
+  }
+
+  /* Interactive panels rise toward the light rather than casting a shadow. */
+  .glass-lift,
+  .depth-press {
+    transition:
+      background-color 0.18s ease-out,
+      border-color 0.18s ease-out,
+      box-shadow 0.18s ease-out;
+  }
+
+  .glass-lift:hover,
+  .glass-lift:focus-within,
+  .depth-press:hover,
+  .depth-press:focus-within {
+    background-color: hsl(var(--depth-2));
+    border-color: hsl(var(--depth-edge-hover));
+    box-shadow:
+      var(--depth-shadow-hover),
+      inset 0 1px 0 0 hsl(var(--depth-hairline));
+  }
+
+  /* Chrome: sidebars, headers, footers. Deliberately the LOWEST tier, below
+     the page background, so framing recedes and content comes forward. The
+     full ramp on dark is chrome 5.5% < page 7.1% < panel 10.5% < raised 14.5%. */
+  .depth-chrome {
+    background-color: hsl(var(--depth-canvas));
+    border-color: hsl(var(--depth-edge));
+  }
+
+  /* Reserved for the one tile that is the point of a screen. */
+  .depth-accent {
+    border-color: hsl(var(--depth-accent));
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .glass-lift,
+    .depth-press {
+      transition: none;
+    }
+  }
+
+  /* Needed wherever a panel genuinely sits over artwork, so text keeps its
+     contrast. */
+  .glass-scrim::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background-color: hsl(var(--glass-scrim));
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* `.glass-hairline` and `.app-ambient` are deliberately left undefined.
+     Both are still present in markup across the app and are inert; the top
+     edge is now drawn by the material itself. */
+  .app-ambient {
+    position: relative;
   }
 }
 

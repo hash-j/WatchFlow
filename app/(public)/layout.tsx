@@ -10,7 +10,7 @@ import { PublicFooter } from "@/components/public-information";
 export default function PublicInformationLayout({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex min-h-svh flex-col bg-background">
-      <header className="border-b">
+      <header className="depth-chrome border-b">
         <div className="mx-auto flex max-w-4xl flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-6">
           <Link href="/" className="rounded-sm text-lg font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">WatchFlow</Link>
           <Suspense fallback={<PublicHeaderSignInLink />}>

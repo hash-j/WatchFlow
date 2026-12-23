@@ -31,7 +31,7 @@ export function ListCard({
   isLast: boolean;
 }) {
   return (
-    <article className="flex min-w-0 flex-col rounded-xl border bg-card p-4 shadow-sm">
+    <article className="flex min-w-0 flex-col rounded-xl glass-solid glass-hairline p-4">
       <ListArtwork
         listId={list.id}
         path={list.thumbnailPath}

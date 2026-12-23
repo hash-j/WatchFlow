@@ -5,7 +5,7 @@ import { buttonVariants } from "@/components/ui/button";
 export default function NotFound() {
   return (
     <main className="grid min-h-svh place-items-center bg-muted/30 p-4 sm:p-6">
-      <div className="min-w-0 w-full max-w-lg rounded-xl border bg-card p-4 text-center shadow-sm sm:p-8">
+      <div className="min-w-0 w-full max-w-lg rounded-xl glass glass-hairline p-4 text-center sm:p-8">
         <p className="text-sm font-medium text-muted-foreground">404</p>
         <h1 className="mt-2 text-2xl font-semibold">Page not found</h1>
         <p className="mt-2 text-sm text-muted-foreground">

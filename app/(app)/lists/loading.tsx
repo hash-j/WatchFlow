@@ -9,7 +9,7 @@ export default function ListsLoadingPage() {
         {Array.from({ length: 6 }).map((_, index) => (
           <div
             key={index}
-            className="h-80 rounded-xl border bg-card"
+            className="h-80 rounded-xl glass glass-hairline"
           />
         ))}
       </div>

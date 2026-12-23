@@ -1,5 +1,7 @@
 import Link from "next/link";
 
+import { GlassPanel } from "@/components/ui/glass";
+
 export function SupportContactLink() {
   return <a href="mailto:hashim.ghub@gmail.com" className="break-all underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">hashim.ghub@gmail.com</a>;
 }
@@ -30,7 +32,7 @@ export function PublicInformationLinks({ label }: { label: string }) {
 
 export function PublicFooter() {
   return (
-    <footer className="border-t bg-background px-4 py-5 text-muted-foreground sm:px-6">
+    <footer className="depth-chrome border-t px-4 py-5 text-muted-foreground sm:px-6">
       <div className="mx-auto flex max-w-6xl flex-col gap-2">
         <p className="text-sm font-medium text-foreground">WatchFlow</p>
         <PublicInformationLinks label="Public information" />
@@ -52,9 +54,11 @@ export function InformationPage({ title, summary, children }: {
         <p className="mt-4 text-lg leading-8 text-muted-foreground">{summary}</p>
         <p className="mt-3 text-sm text-muted-foreground">Updated 4 November 2026</p>
       </header>
-      <div className="space-y-7 break-words text-sm leading-7 [&_a]:rounded-sm [&_a]:font-medium [&_a]:underline [&_a]:underline-offset-4 [&_a]:focus-visible:outline-none [&_a]:focus-visible:ring-2 [&_a]:focus-visible:ring-ring [&_h2]:mb-2 [&_h2]:text-xl [&_h2]:font-semibold [&_li]:pl-1 [&_p+p]:mt-3 [&_ul]:list-disc [&_ul]:space-y-2 [&_ul]:pl-6 [&_ol]:list-decimal [&_ol]:space-y-3 [&_ol]:pl-6">
-        {children}
-      </div>
+      <GlassPanel className="p-5 sm:p-8">
+        <div className="space-y-7 break-words text-sm leading-7 [&_a]:rounded-sm [&_a]:font-medium [&_a]:underline [&_a]:underline-offset-4 [&_a]:focus-visible:outline-none [&_a]:focus-visible:ring-2 [&_a]:focus-visible:ring-ring [&_h2]:mb-2 [&_h2]:text-xl [&_h2]:font-semibold [&_li]:pl-1 [&_p+p]:mt-3 [&_ul]:list-disc [&_ul]:space-y-2 [&_ul]:pl-6 [&_ol]:list-decimal [&_ol]:space-y-3 [&_ol]:pl-6">
+          {children}
+        </div>
+      </GlassPanel>
     </article>
   );
 }

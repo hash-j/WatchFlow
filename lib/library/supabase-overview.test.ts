@@ -157,7 +157,7 @@ describe("dashboard targeted reads", () => {
 
     expect(created[1].limit).toHaveBeenCalledWith(1);
     expect(created[1].select).toHaveBeenCalledWith(
-      "id, status, priority, queue_position, movies(id, tmdb_id, title)",
+      "id, status, priority, queue_position, movies(id, tmdb_id, title, poster_path, release_date)",
     );
     expect(created[1].order).toHaveBeenNthCalledWith(1, "priority", {
       ascending: false,

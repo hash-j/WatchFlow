@@ -22,7 +22,7 @@ import { FieldError, FormMessage } from "./form-message";
 
 export function ExportControls() {
   return (
-    <section className="rounded-xl border bg-card p-5 shadow-sm sm:p-6">
+    <section className="rounded-xl glass glass-hairline p-5 sm:p-6">
       <h2 className="text-xl font-semibold">Export your data</h2>
       <p className="mt-1 text-sm text-muted-foreground">
         Exports are generated on demand and are not stored by WatchFlow.

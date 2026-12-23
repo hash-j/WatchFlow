@@ -25,7 +25,7 @@ function SearchLoading() {
     <div className="mt-8 grid gap-5 sm:grid-cols-2 xl:grid-cols-3" aria-busy="true">
       <span className="sr-only">Searching for movies</span>
       {Array.from({ length: 6 }).map((_, index) => (
-        <div key={index} className="h-80 animate-pulse rounded-xl border bg-card" />
+        <div key={index} className="h-80 animate-pulse rounded-xl glass glass-hairline" />
       ))}
     </div>
   );
@@ -33,7 +33,7 @@ function SearchLoading() {
 
 function SearchMessage({ children }: { children: React.ReactNode }) {
   return (
-    <div className="mt-8 rounded-xl border bg-card p-8 text-center text-sm text-muted-foreground">
+    <div className="mt-8 rounded-xl glass glass-hairline p-8 text-center text-sm text-muted-foreground">
       {children}
     </div>
   );
@@ -104,7 +104,7 @@ async function SearchResults({ searchParams }: SearchPageProps) {
           <article
             key={movie.tmdbId}
             data-tmdb-id={movie.tmdbId}
-            className="flex min-w-0 flex-col overflow-hidden rounded-xl border bg-card shadow-sm min-[430px]:flex-row"
+            className="flex min-w-0 flex-col overflow-hidden rounded-xl glass glass-hairline min-[430px]:flex-row"
           >
             <div className="mx-auto w-full max-w-44 shrink-0 p-3 min-[430px]:mx-0 min-[430px]:w-32 min-[430px]:pr-0">
               <MoviePoster

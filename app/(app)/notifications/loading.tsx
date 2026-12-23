@@ -10,7 +10,7 @@ export default function NotificationsLoading() {
       </div>
       <div className="space-y-3">
         {[0, 1, 2].map((item) => (
-          <div key={item} className="rounded-xl border bg-card p-5">
+          <div key={item} className="rounded-xl glass glass-hairline p-5">
             <div className="flex gap-4">
               <Skeleton className="h-20 w-14 shrink-0 rounded-lg" />
               <div className="flex-1 space-y-3">

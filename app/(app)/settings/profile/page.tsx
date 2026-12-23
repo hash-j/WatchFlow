@@ -21,7 +21,7 @@ export default async function ProfileSettingsPage() {
 
   return (
     <div className="space-y-6">
-      <section className="rounded-xl border bg-card p-5 shadow-sm sm:p-6">
+      <section className="rounded-xl glass glass-hairline p-5 sm:p-6">
         <div className="flex flex-col gap-5 sm:flex-row sm:items-center">
           <UserAvatar ownerId={user.id} path={data.profile.avatarUrl} name={data.profile.fullName} email={data.user.email} className="size-16 text-xl" />
           <div className="min-w-0">

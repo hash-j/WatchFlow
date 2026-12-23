@@ -27,10 +27,12 @@ const features = [
 ] as const;
 
 export default function Home() {
+  const [first, second, third] = features;
+
   return (
     <div className="flex min-h-svh flex-col bg-background">
     <main className="flex-1">
-      <nav className="border-b bg-background/90">
+      <nav className="depth-chrome border-b">
         <div className="mx-auto flex min-h-16 max-w-6xl flex-wrap items-center justify-between gap-2 px-4 py-2 sm:px-6">
           <Link href="/" className="font-semibold tracking-tight">
             WatchFlow
@@ -50,36 +52,57 @@ export default function Home() {
         <AccountDeletedNotice />
       </Suspense>
 
-      <section className="mx-auto grid max-w-6xl gap-12 px-4 py-20 sm:px-6 sm:py-28 lg:grid-cols-[1.2fr_0.8fr] lg:items-center">
-        <div>
-          <p className="text-sm font-semibold uppercase tracking-[0.2em] text-muted-foreground">
-            Your movies, in flow
-          </p>
-          <h1 className="mt-5 max-w-3xl break-words text-3xl font-bold tracking-tight sm:text-5xl lg:text-6xl">
-            Spend less time choosing. Watch more great movies.
-          </h1>
-          <p className="mt-6 max-w-2xl text-lg leading-8 text-muted-foreground">
-            WatchFlow gives you one calm place to build your library, decide
-            what to watch next, and plan the perfect movie night.
-          </p>
-          <Button asChild size="lg" className="mt-8 w-full min-[420px]:w-auto">
-            <Link href="/auth/sign-up">
-              Create your workspace
-              <ArrowRight className="ml-2 size-4" aria-hidden="true" />
-            </Link>
-          </Button>
-        </div>
-
-        <div className="grid gap-4">
-          {features.map(({ title, description, icon: Icon }) => (
-            <div key={title} className="rounded-xl border bg-card p-5 shadow-sm">
-              <span className="grid size-9 place-items-center rounded-lg bg-rating text-rating-foreground">
-                <Icon className="size-4" aria-hidden="true" />
-              </span>
-              <h2 className="mt-3 font-semibold">{title}</h2>
-              <p className="mt-1 text-sm text-muted-foreground">{description}</p>
+      <section className="mx-auto max-w-6xl px-4 py-12 sm:px-6 sm:py-16">
+        {/* Neumorphic tiles extrude from a parent of the same tone, so the
+            bento needs this mid-tone canvas underneath. */}
+        <div className="depth-canvas rounded-3xl p-4 sm:p-6">
+          <div className="grid grid-cols-2 gap-4 sm:gap-5 lg:grid-cols-6">
+            <div className="depth depth-accent col-span-2 rounded-2xl p-6 sm:p-10 lg:col-span-4 lg:row-span-2">
+              <p className="text-sm font-semibold uppercase tracking-[0.2em] text-muted-foreground">
+                Your movies, in flow
+              </p>
+              <h1 className="mt-5 max-w-2xl break-words text-3xl font-bold tracking-tight sm:text-4xl lg:text-5xl">
+                Spend less time choosing. Watch more great movies.
+              </h1>
+              <p className="mt-6 max-w-xl text-base leading-7 text-muted-foreground sm:text-lg sm:leading-8">
+                WatchFlow gives you one calm place to build your library,
+                decide what to watch next, and plan the perfect movie night.
+              </p>
+              <Button asChild size="lg" className="mt-8 w-full min-[420px]:w-auto">
+                <Link href="/auth/sign-up">
+                  Create your workspace
+                  <ArrowRight className="ml-2 size-4" aria-hidden="true" />
+                </Link>
+              </Button>
             </div>
-          ))}
+
+            {[first, second].map(({ title, description, icon: Icon }) => (
+              <div
+                key={title}
+                className="depth depth-press col-span-1 rounded-2xl p-5 lg:col-span-2"
+              >
+                <span className="depth-well grid size-10 place-items-center rounded-xl text-primary">
+                  <Icon className="size-4" aria-hidden="true" />
+                </span>
+                <h2 className="mt-4 font-semibold">{title}</h2>
+                <p className="mt-1 text-sm leading-6 text-muted-foreground">
+                  {description}
+                </p>
+              </div>
+            ))}
+
+            <div className="depth depth-press col-span-2 flex flex-col gap-4 rounded-2xl p-5 sm:flex-row sm:items-center sm:gap-6 lg:col-span-6">
+              <span className="depth-well grid size-10 shrink-0 place-items-center rounded-xl text-primary">
+                <third.icon className="size-4" aria-hidden="true" />
+              </span>
+              <div className="min-w-0">
+                <h2 className="font-semibold">{third.title}</h2>
+                <p className="mt-1 text-sm leading-6 text-muted-foreground">
+                  {third.description}
+                </p>
+              </div>
+            </div>
+          </div>
         </div>
       </section>
     </main>

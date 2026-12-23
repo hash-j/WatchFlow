@@ -48,7 +48,7 @@ export default function SettingsPage() {
           <Link
             key={href}
             href={href}
-            className="group rounded-xl border bg-card p-5 shadow-sm transition-colors hover:border-foreground/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="group rounded-xl glass glass-hairline p-5 transition-colors hover:border-foreground/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <Icon className="size-5 text-muted-foreground" aria-hidden="true" />
             <h3 className="mt-4 font-semibold group-hover:underline">{title}</h3>

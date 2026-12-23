@@ -22,7 +22,7 @@ export default function StatisticsLoading() {
           {Array.from({ length: 10 }).map((_, index) => (
             <div
               key={index}
-              className="h-36 animate-pulse rounded-xl border bg-card"
+              className="h-36 animate-pulse rounded-xl glass glass-hairline"
             />
           ))}
         </div>
@@ -31,12 +31,12 @@ export default function StatisticsLoading() {
       <div className="grid gap-6 lg:grid-cols-2">
         {Array.from({ length: 2 }).map((_, index) => (
           <section key={index} aria-label="Loading statistics distribution">
-            <div className="h-80 animate-pulse rounded-xl border bg-card" />
+            <div className="h-80 animate-pulse rounded-xl glass glass-hairline" />
           </section>
         ))}
       </div>
       <section aria-label="Loading watched activity">
-        <div className="h-64 animate-pulse rounded-xl border bg-card" />
+        <div className="h-64 animate-pulse rounded-xl glass glass-hairline" />
       </section>
     </div>
   );
