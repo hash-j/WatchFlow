@@ -56,10 +56,13 @@ that combination reads as "never configured" and cannot be told apart from a
 deliberate choice of exactly those values, which is the accepted trade.
 `push_notifications_enabled` is deliberately untouched: it records a real
 browser subscription, and asserting one that does not exist would be false.
-**At time of writing this migration is NOT yet applied to production** —
-the apply was blocked pending the owner's approval. Production still shows
-`schedule_reminders_enabled` default `false`, `reminder_offset_minutes` 60,
-and one row still at the old defaults. Verify both before relying on it.
+**Applied to production on 2026-12-24** on the owner's approval, and
+recorded in `supabase_migrations.schema_migrations` as `202612240001`.
+Verified afterwards: column defaults now `true` / `15` / `true`, with
+`push_notifications_enabled` still `false` as intended; all 3 preference
+rows carry reminders on, weekly summary on and a 15-minute offset; 0 rows
+remain at the old defaults. 2 of 3 rows have a real push subscription, a
+figure the migration did not and must not touch.
 
 **Timezone silently defaulted to UTC.** `mapProfileSettings` falls back to
 `"UTC"` when a profile carries no zone, and nothing prompts the user to set
