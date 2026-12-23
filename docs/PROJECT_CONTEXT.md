@@ -1,12 +1,73 @@
 # WatchFlow Project Context
 
 Last updated: 2026-12-23
-Last updated by: Claude Code / v1.1 material and chrome complete, awaiting owner review
+Last updated by: Claude Code / navigation latency and footer leak fixed and SHIPPED to Production
 Purpose: Canonical project handoff and single source of truth for coding agents  
 Current phase: Movies-only WatchFlow v1.0 is LIVE in Production with reminders running. Series/TV and payments remain deferred. Next planned work is the v1.1 UI/UX rebuild, then a mobile app.
 Current branch: `design/v1.1-glass` (cut from `production`). Not merged. Carries the full v1.1 redesign: depth material app-wide, bento on the dashboard and landing page.
 Current status: WatchFlow v1 is LIVE and fully operational. The Production reminder gate passed owner-observed, and `watchflow-prod-reminders` is now ACTIVE at a one-minute cadence, confirmed ticking with state SUCCESS. `watchflow-prod-calendar` and both dev schedules remain paused. Remaining: the two Google Calendar OAuth values before the calendar schedule is activated, and the planned v1.1 UI/UX rebuild.
 This document records repository evidence, not assumptions about an uninspected Supabase project. Verify relevant statements against current code and update only affected sections after each milestone.
+
+## 2026-12-23 — navigation latency fixed (65% faster) and the footer leak closed
+
+Owner handed the project over with full autonomy and reported two defects:
+pages taking "10 to 15 seconds" to respond to a click, and a double footer.
+Both were measured against Production, not guessed at.
+
+**Measured before (RSC fetch per route, warm, signed in, from Pakistan):**
+dashboard 3285ms, library 4316ms, watch-next 3048ms, schedule 3132ms,
+statistics 3068ms, lists 4198ms, notifications 2238ms, settings 3191ms.
+
+**Three root causes.**
+
+1. **Region mismatch — the dominant cost.** Vercel functions ran in `iad1`
+   (Washington DC) while the Production Supabase project is in AWS
+   **ap-south-1 (Mumbai)** — confirmed from the IPv6 prefix `2406:da18::/32`
+   on `db.<ref>.supabase.co`, and ~60ms round trip from Pakistan. Every query
+   crossed the Pacific at ~230ms, ten-plus times per page. `vercel.json` now
+   pins `regions: ["bom1"]`. The DEV Supabase is in a DIFFERENT region,
+   ap-southeast-1 Singapore (`2406:da12::/32`), so `vercel.watchflow-dev.json`
+   pins `sin1`. **Keep these two in step with their own database, not with
+   each other.**
+2. **`partialPrefetching: false`.** This is NOT "prefetching off" — it is the
+   legacy path that puts dynamic data INTO the prefetch. Under
+   `cacheComponents: true` that makes every prefetch a full server render, so
+   prefetching bought nothing. Set to `true`: a click now paints the route's
+   static shell immediately and streams user data in behind it.
+3. **Footer leak.** `PublicFooter` rendered from the ROOT layout, so a public
+   marketing footer sat underneath every signed-in screen, spanning the full
+   width below the sidebar. It now renders from the public surfaces only: the
+   `(public)` layout and the landing page.
+
+**Measured after (same method, same routes):** dashboard 1341ms, library
+1935ms, watch-next 801ms, schedule 1412ms, statistics 1040ms, lists 703ms,
+notifications 968ms, settings 1097ms. Average ~3.3s to ~1.16s, **about 65%
+faster.** More importantly, a real sidebar click now paints in **31ms** —
+measured with a MutationObserver — because the static shell is prefetched.
+Footer count verified: dashboard 0, privacy 1, landing 1.
+
+**Test decisions, recorded deliberately.** Three tests failed because they
+pinned the defects in place, and all three were corrected rather than worked
+around:
+- `lib/release/part18-operations-unit1.test.ts` and `-unit2a.test.ts` asserted
+  `vercel.json` deep-equals `{$schema}` exactly. Their stated contract is that
+  no Vercel cron exists, so they now assert `$schema` and the absence of
+  `crons`, leaving other keys free.
+- `lib/ux/ui-sweep.test.ts` asserted the footer renders "from the root layout
+  only" — which WAS the bug. It now asserts the footer renders exactly once on
+  each public surface and never in the root, app or settings layouts.
+
+**Shipped to Production** as `095466f`, cherry-picked onto `production` so the
+unreviewed v1.1 design work stayed on its branch. Production deploy Ready and
+verified live. `design/v1.1-glass` was then merged with `production` to keep
+the histories aligned.
+
+**Still open:** the remaining ~1s is server compute and query time, not
+network. The redundant `supabase.auth.getUser()` calls in the data layer
+(lists, settings, notifications, mutations) each cost a round trip; in-region
+that is now ~3ms rather than ~230ms, so they were deliberately NOT changed —
+several are pinned by security guard tests and the gain no longer justifies
+touching them. Revisit only with a measurement showing otherwise.
 
 ## 2026-12-23 — chrome brought into the material (sidebar, login, footer, nav)
 
