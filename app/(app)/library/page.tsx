@@ -3,7 +3,10 @@ import { Suspense } from "react";
 import { CheckCircle2, LibraryBig, SearchX } from "lucide-react";
 import { redirect } from "next/navigation";
 
-import { LibraryControls } from "@/components/library/library-controls";
+import {
+  LibraryControls,
+  LibrarySearch,
+} from "@/components/library/library-controls";
 import { LibraryPagination } from "@/components/library/library-pagination";
 import { LibrarySelectionWorkspace } from "@/components/library/library-selection-workspace";
 import { LibraryMovieCard } from "@/components/movies/library-movie-card";
@@ -63,7 +66,7 @@ async function LibraryContent({ searchParams }: LibraryPageProps) {
   const scopeKey = libraryStateToSearchParams(data.state).toString();
 
   return (
-    <div className="space-y-6">
+    <div className="flex flex-col gap-6">
       {removedTitle ? (
         <div
           className="flex items-start gap-3 rounded-xl border border-emerald-300 bg-emerald-50 p-4 text-sm font-medium text-emerald-950 dark:border-emerald-900 dark:bg-emerald-950/50 dark:text-emerald-100"
@@ -76,11 +79,16 @@ async function LibraryContent({ searchParams }: LibraryPageProps) {
         </div>
       ) : null}
 
+      <LibrarySearch state={data.state} warnings={data.warnings} />
+
+      {/* On a phone the movies come first and the adjustments follow them.
+          Ordering, not a second render: the markup stays in reading order for
+          assistive technology, and desktop keeps the controls above the grid. */}
       <LibraryControls
         state={data.state}
         facets={data.facets}
         pagination={data.pagination}
-        warnings={data.warnings}
+        className="order-last lg:order-none"
       />
 
       {data.items.length === 0 ? (

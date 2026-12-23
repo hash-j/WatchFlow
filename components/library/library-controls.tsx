@@ -109,19 +109,13 @@ function getFilterChips(state: LibraryQueryState): FilterChip[] {
   return chips;
 }
 
-export function LibraryControls({
+export function LibrarySearch({
   state,
-  facets,
-  pagination,
   warnings,
 }: {
   state: LibraryQueryState;
-  facets: LibraryFacets;
-  pagination: LibraryPagination;
   warnings: string[];
 }) {
-  const activeFilterCount = countActiveLibraryFilters(state);
-  const chips = getFilterChips(state);
   const clearSearchUrl = buildLibraryUrl(
     state,
     { q: "" },
@@ -173,7 +167,29 @@ export function LibraryControls({
           ))}
         </div>
       ) : null}
+    </div>
+  );
+}
 
+// Sorting, filters and the status legend. Split from the search box so the
+// page can put the movies above them on a phone: a Library should open on
+// movies, not on a screenful of adjustments.
+export function LibraryControls({
+  state,
+  facets,
+  pagination,
+  className,
+}: {
+  state: LibraryQueryState;
+  facets: LibraryFacets;
+  pagination: LibraryPagination;
+  className?: string;
+}) {
+  const activeFilterCount = countActiveLibraryFilters(state);
+  const chips = getFilterChips(state);
+
+  return (
+    <div className={cn("space-y-4", className)}>
       {/* One toolbar band. Sort, page size and the view toggle used to stack
           as three separate rows above a 164-poster grid, which pushed every
           movie below the fold. */}
