@@ -282,3 +282,28 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+@layer utilities {
+  /* Safe areas. The app declares `black-translucent` for iOS, so once it is
+     installed to the home screen the page runs the full height of the device
+     and the status bar, notch and home indicator sit ON TOP of it. Without
+     these the header hides under the clock and the bottom bar under the
+     home indicator. The fallback keeps them at 0 everywhere else, so these
+     are inert in a normal browser tab. */
+  .pt-safe {
+    padding-top: env(safe-area-inset-top, 0px);
+  }
+  .pb-safe {
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  /* Landscape on a notched phone insets the sides too. */
+  .px-safe {
+    padding-left: env(safe-area-inset-left, 0px);
+    padding-right: env(safe-area-inset-right, 0px);
+  }
+  /* For content that must clear the fixed bottom bar: the bar's own height
+     plus whatever the home indicator takes. */
+  .pb-tabbar {
+    padding-bottom: calc(4rem + env(safe-area-inset-bottom, 0px));
+  }
+}

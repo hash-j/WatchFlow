@@ -4,6 +4,7 @@ import { Clapperboard } from "lucide-react";
 import { AppNavigation } from "@/components/app-navigation";
 import { LogoutButton } from "@/components/logout-button";
 import { MobileAppNavigation } from "@/components/mobile-app-navigation";
+import { InstallPrompt } from "@/components/pwa/install-prompt";
 import { ThemeSwitcher } from "@/components/theme-switcher";
 import { UserAvatar } from "@/components/artwork/user-avatar";
 
@@ -71,9 +72,14 @@ export function AppShell({
           ownerId={ownerId}
           avatarPath={avatarPath}
         />
+        <InstallPrompt />
         <main className="min-w-0 px-4 py-6 sm:px-6 sm:py-8 lg:px-8 lg:py-10">
           {children}
         </main>
+        {/* The phone tab bar is fixed, so it would otherwise cover the end of
+            every page. A spacer of the bar's own height keeps the last row
+            reachable without fighting the page's own padding utilities. */}
+        <div aria-hidden="true" className="pb-safe h-16 lg:hidden" />
       </div>
     </div>
   );

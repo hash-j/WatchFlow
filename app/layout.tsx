@@ -40,6 +40,10 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   colorScheme: "light dark",
+  // Let the page run under the notch and home indicator, which is what makes
+  // an installed PWA look like an app rather than a page with letterboxes.
+  // The `*-safe` utilities in globals.css then pad the chrome back out.
+  viewportFit: "cover",
   themeColor: [
     { media: "(prefers-color-scheme: light)", color: "#f5f5f5" },
     { media: "(prefers-color-scheme: dark)", color: "#121212" },
