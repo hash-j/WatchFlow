@@ -278,22 +278,34 @@ function TileSection({
            it also stops long sections wrapping into several ragged rows.
            The container is focusable so it can be scrolled from the keyboard,
            which a plain overflow region cannot. */
-        <Stagger
-          role="group"
-          aria-labelledby={id}
-          tabIndex={0}
-          className="-mx-1 mt-4 flex snap-x gap-4 overflow-x-auto rounded-xl px-1 pb-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
-        >
-          {items.map((item) => (
-            <MovieTile
-              key={item.libraryId}
-              item={item}
-              meta={meta?.(item)}
-              sizes="160px"
-              className="w-36 shrink-0 snap-start sm:w-40"
+        <div className="relative mt-4">
+          <Stagger
+            role="group"
+            aria-labelledby={id}
+            tabIndex={0}
+            className="-mx-1 flex snap-x gap-4 overflow-x-auto rounded-xl px-1 pb-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+          >
+            {items.map((item) => (
+              <MovieTile
+                key={item.libraryId}
+                item={item}
+                meta={meta?.(item)}
+                sizes="160px"
+                className="w-36 shrink-0 snap-start sm:w-40"
+              />
+            ))}
+          </Stagger>
+          {/* A rail that can scroll ends on a half-cut poster, which reads as
+              a rendering fault rather than an invitation. The fade says the
+              row continues. Only drawn when there are enough tiles to
+              overflow a normal viewport, so a short row stays clean. */}
+          {items.length > 5 ? (
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-y-0 right-0 w-16 rounded-r-xl bg-gradient-to-l from-background to-transparent"
             />
-          ))}
-        </Stagger>
+          ) : null}
+        </div>
       )}
     </section>
   );
@@ -399,7 +411,10 @@ async function DashboardContent() {
         meta={showtime}
       />
 
-      <div className="grid gap-10 xl:grid-cols-2">
+      {/* Full-width rails, not two columns. Side by side, each rail showed
+          three and a half posters and clipped the rest; stacked, each one
+          shows a proper row. */}
+      <div className="space-y-10">
         <TileSection
           id="dashboard-recent-heading"
           title="Recently added"

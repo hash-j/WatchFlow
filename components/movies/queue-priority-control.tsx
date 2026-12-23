@@ -73,7 +73,7 @@ export function QueuePriorityControl({
         disabled={isPending}
         onChange={scheduleSubmit}
         onBlur={submitNow}
-        containerClassName="w-[9.5rem]"
+        containerClassName="w-[11rem]"
         className="min-h-9 py-1.5 text-sm"
         aria-describedby={`${labelId}-feedback`}
       >
