@@ -8,6 +8,52 @@ Current branch: `design/v1.1-glass` (cut from `production`). Not merged. Carries
 Current status: WatchFlow v1 is LIVE and fully operational. The Production reminder gate passed owner-observed, and `watchflow-prod-reminders` is now ACTIVE at a one-minute cadence, confirmed ticking with state SUCCESS. `watchflow-prod-calendar` and both dev schedules remain paused. Remaining: the two Google Calendar OAuth values before the calendar schedule is activated, and the planned v1.1 UI/UX rebuild.
 This document records repository evidence, not assumptions about an uninspected Supabase project. Verify relevant statements against current code and update only affected sections after each milestone.
 
+## 2026-12-23 — Auth pages brought into the app's material
+
+All eight auth routes share `components/auth/auth-shell.tsx` and the `Card`
+primitive, so this was two files plus one drifted form, not eight rewrites.
+
+**The real inconsistency.** `Card` already renders the depth material
+(`glass glass-hairline`), but every auth card passed
+`className="border-border/80 shadow-sm"`, which overrode the material's edge
+and shadow. Auth was flat while the whole app sat on layered panels. Seven
+cards now use `depth-raised` (login, sign-up, forgot-password x2,
+update-password, auth error, verify-email): the sign-in card is the point of
+its screen and should read a tier above the page.
+
+**Shell.** The brand panel and the page are both dark and met with no seam,
+so the split read as one flat expanse. It now draws the same
+`border-r border-[hsl(var(--depth-edge))]` the real sidebar draws
+(`components/app-shell.tsx:31`) rather than inventing its own edge. On a
+phone the brand panel is `hidden`, leaving the form floating on an empty
+page, so the trust line it was hiding now sits beneath the card.
+
+**The drifted form.** `forgot-password-form.tsx` was the only auth form still
+on the old conventions, and it is the one the owner named. Four fixes:
+`text-red-500` was a raw Tailwind colour that ignores the theme (now
+`text-destructive`, and it was the only hard-coded red left in the entire
+codebase); the error had no reserved space or `aria-live`, so the submit
+button jumped down when one appeared and screen readers were never told (now
+the `min-h-5` + `aria-live="polite"` wrapper the other three forms use);
+`"Sending..."` used three dots where every other pending label uses an
+ellipsis; and the footer link was styled and worded differently from the
+identical link on login and sign-up.
+
+**Routes.** Nothing moved, renamed or deleted, per `AGENTS.md`. Verified
+live after deploy: `/auth/login`, `/auth/sign-up`, `/auth/forgot-password`,
+`/auth/reset-password`, `/auth/update-password`, `/auth/verify-email` and
+`/auth/error` all return 200; `/auth/sign-up-success` returns 307, which is
+its intentional redirect to `/auth/verify-email`. `/auth/reset-password`
+re-exports the update-password page and `/auth/sign-up-success` is a
+redirect, so neither needed its own styling.
+
+**Reviewing auth pages.** `/auth/login`, `/auth/sign-up` and
+`/auth/verify-email` wrap their content in `PublicAuthGate`, which redirects
+a signed-in visitor to `/dashboard`. The built-in browser pane is signed in
+to production, so those three cannot be reviewed there. A signed-out Chrome
+profile renders them; the other five pages are ungated and review fine in the
+pane.
+
 ## 2026-12-23 — Schedule opens on plans; mobile drawer tidied
 
 **Schedule.** The page is `grid xl:grid-cols-[22rem_minmax(0,1fr)]` with the
