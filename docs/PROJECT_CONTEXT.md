@@ -1,12 +1,53 @@
 # WatchFlow Project Context
 
 Last updated: 2026-12-23
-Last updated by: Claude Code / navigation latency and footer leak fixed and SHIPPED to Production
+Last updated by: Claude Code / v1.1 UI shipped to Production; UX flaw pass done; mobile unverified
 Purpose: Canonical project handoff and single source of truth for coding agents  
 Current phase: Movies-only WatchFlow v1.0 is LIVE in Production with reminders running. Series/TV and payments remain deferred. Next planned work is the v1.1 UI/UX rebuild, then a mobile app.
 Current branch: `design/v1.1-glass` (cut from `production`). Not merged. Carries the full v1.1 redesign: depth material app-wide, bento on the dashboard and landing page.
 Current status: WatchFlow v1 is LIVE and fully operational. The Production reminder gate passed owner-observed, and `watchflow-prod-reminders` is now ACTIVE at a one-minute cadence, confirmed ticking with state SUCCESS. `watchflow-prod-calendar` and both dev schedules remain paused. Remaining: the two Google Calendar OAuth values before the calendar schedule is activated, and the planned v1.1 UI/UX rebuild.
 This document records repository evidence, not assumptions about an uninspected Supabase project. Verify relevant statements against current code and update only affected sections after each milestone.
+
+## 2026-12-23 — v1.1 shipped, then a UX flaw pass against real data
+
+v1.1 (depth material, bento dashboard, chrome) was merged to `production` and
+deployed, then reviewed signed-in against the owner's real 164-movie library.
+Reviewing the running app rather than the code found four flaws the route
+audit had missed:
+
+- **Watch Next read as a form, not a queue.** Each row carried a visible
+  "Priority for <title>" label, a select, a "Save priority" button and two
+  labelled move buttons. Priority now saves itself and the move buttons are
+  icon-only; both keep their accessible names. The save is debounced and
+  commits on blur, because arrowing a native select fires `change` per
+  keystroke in some browsers and a bare change-submit would send one request
+  per keypress for keyboard users.
+- **Single-item grids looked broken.** "Planned today" put one scheduled movie
+  in a four-column grid, leaving three empty cells. Overview sections are now
+  horizontal rails, which read correctly at one poster or fifty, are focusable
+  so they scroll from the keyboard, and carry a right-edge fade only when
+  there are enough tiles to overflow.
+- **"Up next" showed a title and a year in a tile sized for much more**,
+  because the dashboard query never selected `overview` or `runtime_minutes` —
+  the two fields that panel renders. Added to that one query only.
+- **The library stacked five full-width bands above the poster grid**, so no
+  movie was visible without scrolling. Sort, page size and the view toggle now
+  share one toolbar row with the count beneath, and the filters disclosure
+  pairs with the status legend.
+
+`DASHBOARD_LIST_LIMIT` went from 4 to 12: four posters left most of a desktop
+rail empty, and in-region these indexed reads are close to free.
+
+**The lesson worth keeping: the route audit passed while four real flaws were
+live.** Reading components tells you a surface carries the material. It does
+not tell you a queue is drowning in form chrome or that a grid is mostly empty
+at this user's data volume. Review the running app with real data.
+
+**NOT verified: mobile on signed-in pages.** Chrome runs maximized on this
+machine and refuses to resize below its minimum, and the built-in browser is
+not signed in to either environment. Desktop shows no horizontal overflow. The
+changed layouts use ordinary responsive classes and the Watch Next control row
+wraps, but none of that was seen at 375px. Verify before calling v1.1 done.
 
 ## 2026-12-23 — navigation latency fixed (65% faster) and the footer leak closed
 

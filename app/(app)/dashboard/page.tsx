@@ -283,7 +283,7 @@ function TileSection({
             role="group"
             aria-labelledby={id}
             tabIndex={0}
-            className="-mx-1 flex snap-x gap-4 overflow-x-auto rounded-xl px-1 pb-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+            className="-mx-1 flex snap-x gap-4 overflow-x-auto rounded-xl px-1 pb-3 [scrollbar-color:hsl(var(--depth-edge-hover))_transparent] [scrollbar-width:thin] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
           >
             {items.map((item) => (
               <MovieTile
