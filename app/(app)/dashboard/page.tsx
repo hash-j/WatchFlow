@@ -272,9 +272,26 @@ function TileSection({
           <p className="text-sm text-muted-foreground">{emptyMessage}</p>
         </GlassPanel>
       ) : (
-        <Stagger className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
+        /* A rail, not a grid. A four-column grid holding a single scheduled
+           movie left three empty cells across the full width and read as
+           broken; a rail with one poster reads as a rail with one poster, and
+           it also stops long sections wrapping into several ragged rows.
+           The container is focusable so it can be scrolled from the keyboard,
+           which a plain overflow region cannot. */
+        <Stagger
+          role="group"
+          aria-labelledby={id}
+          tabIndex={0}
+          className="-mx-1 mt-4 flex snap-x gap-4 overflow-x-auto rounded-xl px-1 pb-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+        >
           {items.map((item) => (
-            <MovieTile key={item.libraryId} item={item} meta={meta?.(item)} />
+            <MovieTile
+              key={item.libraryId}
+              item={item}
+              meta={meta?.(item)}
+              sizes="160px"
+              className="w-36 shrink-0 snap-start sm:w-40"
+            />
           ))}
         </Stagger>
       )}

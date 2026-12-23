@@ -91,16 +91,19 @@ async function WatchNextQueue() {
                 {getWatchNextPriorityLabel(priority)} priority · Position {index + 1}
               </p>
             </div>
-            <div className="col-start-2 min-w-0 self-end md:col-start-auto md:self-auto">
-              <QueueControls
-                libraryId={item.libraryId}
-                isFirst={isFirstInPriority}
-                isLast={isLastInPriority}
-              />
+            {/* Controls sit together on the trailing edge rather than stacked
+                under the title, so a row reads as a movie first and a form
+                second. */}
+            <div className="col-start-2 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 self-end md:col-start-auto md:flex-nowrap md:justify-end md:self-auto">
               <QueuePriorityControl
                 libraryId={item.libraryId}
                 priority={priority}
                 title={item.movie.title}
+              />
+              <QueueControls
+                libraryId={item.libraryId}
+                isFirst={isFirstInPriority}
+                isLast={isLastInPriority}
               />
             </div>
           </li>

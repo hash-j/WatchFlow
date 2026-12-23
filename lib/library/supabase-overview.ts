@@ -88,7 +88,13 @@ export async function readDashboardData(
     .eq("user_id", userId);
   const nextRequest = client
     .from("user_movies")
-    .select("id, status, priority, queue_position, movies(id, tmdb_id, title, poster_path, release_date)")
+    // The Up Next panel is the one dashboard surface that shows a synopsis and
+    // a runtime, so this query asks for them and the poster rails below do
+    // not. Without them the feature panel rendered a title and a year into a
+    // tile sized for much more, and read as half-empty.
+    .select(
+      "id, status, priority, queue_position, movies(id, tmdb_id, title, poster_path, release_date, overview, runtime_minutes)",
+    )
     .eq("user_id", userId)
     .eq("status", "watch_next")
     .order("priority", { ascending: false })

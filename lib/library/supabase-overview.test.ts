@@ -156,8 +156,10 @@ describe("dashboard targeted reads", () => {
     );
 
     expect(created[1].limit).toHaveBeenCalledWith(1);
+    // The Up Next panel renders a synopsis and a runtime, so this one query
+    // asks for them. The poster rails below it deliberately do not.
     expect(created[1].select).toHaveBeenCalledWith(
-      "id, status, priority, queue_position, movies(id, tmdb_id, title, poster_path, release_date)",
+      "id, status, priority, queue_position, movies(id, tmdb_id, title, poster_path, release_date, overview, runtime_minutes)",
     );
     expect(created[1].order).toHaveBeenNthCalledWith(1, "priority", {
       ascending: false,

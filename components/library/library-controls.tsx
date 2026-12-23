@@ -174,17 +174,15 @@ export function LibraryControls({
         </div>
       ) : null}
 
-      <div className="min-w-0 space-y-4 rounded-xl glass glass-hairline p-4">
-        <p className="text-sm text-muted-foreground" aria-live="polite">
-          {pagination.totalItems === 0
-            ? "0 matching movies"
-            : `Showing ${pagination.firstItem}–${pagination.lastItem} of ${pagination.totalItems} movies`}
-        </p>
-
+      {/* One toolbar band. Sort, page size and the view toggle used to stack
+          as three separate rows above a 164-poster grid, which pushed every
+          movie below the fold. */}
+      <div className="min-w-0 rounded-xl glass glass-hairline p-4">
+       <div className="flex min-w-0 flex-col gap-3 xl:flex-row xl:items-end xl:justify-between">
         <form
           method="get"
           action="/library"
-          className="grid min-w-0 grid-cols-2 gap-3 lg:grid-cols-[minmax(14rem,1fr)_10rem_auto] lg:items-end"
+          className="grid min-w-0 grid-cols-2 gap-3 lg:grid-cols-[minmax(12rem,1fr)_8rem_auto] lg:items-end"
         >
           <HiddenLibraryParams state={state} omit={["sort", "perPage"]} />
           <label className="col-span-2 space-y-1 text-sm font-medium lg:col-span-1">
@@ -215,7 +213,7 @@ export function LibraryControls({
           </Button>
         </form>
 
-        <div className="grid grid-cols-2 gap-2 min-[520px]:flex min-[520px]:flex-wrap" aria-label="Library view">
+        <div className="grid shrink-0 grid-cols-2 gap-2 min-[520px]:flex min-[520px]:flex-wrap" aria-label="Library view">
           <Link
             href={buildLibraryUrl(
               state,
@@ -249,8 +247,19 @@ export function LibraryControls({
             List
           </Link>
         </div>
+       </div>
+        <p className="mt-3 text-sm text-muted-foreground" aria-live="polite">
+          {pagination.totalItems === 0
+            ? "0 matching movies"
+            : `Showing ${pagination.firstItem}–${pagination.lastItem} of ${pagination.totalItems} movies`}
+        </p>
       </div>
 
+      {/* Filters and the status legend share a band on wide screens. The
+          legend is reference material, not a control, so it should never have
+          had a full-width row of its own above the movies. */}
+      <div className="grid gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] xl:items-start">
+      <div className="min-w-0 space-y-4">
       <details className="rounded-xl glass glass-hairline">
         <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
           <span className="inline-flex items-center gap-2">
@@ -389,12 +398,13 @@ export function LibraryControls({
           ))}
         </div>
       ) : null}
+      </div>
 
       <details className="rounded-xl glass glass-hairline">
         <summary className="flex min-h-12 cursor-pointer list-none items-center px-4 py-3 font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
           Status guide
         </summary>
-        <dl className="grid gap-3 border-t p-4 text-sm sm:grid-cols-2 lg:grid-cols-4">
+        <dl className="grid gap-3 border-t p-4 text-sm sm:grid-cols-2 xl:grid-cols-1">
           <div>
             <dt className="font-semibold">Saved</dt>
             <dd className="mt-1 text-muted-foreground">Saved for sometime later without joining Watch Next.</dd>
@@ -413,6 +423,7 @@ export function LibraryControls({
           </div>
         </dl>
       </details>
+      </div>
     </div>
   );
 }

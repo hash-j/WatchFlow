@@ -17,12 +17,19 @@ export function MovieTile({
   item,
   meta,
   priority = false,
+  sizes = "(max-width: 640px) 40vw, (max-width: 1280px) 20vw, 180px",
   className,
 }: {
   item: LibraryMovie;
   /** Short contextual line, e.g. a showtime or rating. */
   meta?: string | null;
   priority?: boolean;
+  /**
+   * Rendered poster width, passed through to the image. Fixed-width rails
+   * should state their real width so the browser stops fetching a poster
+   * sized for a full-width grid cell.
+   */
+  sizes?: string;
   className?: string;
 }) {
   const { movie } = item;
@@ -42,7 +49,7 @@ export function MovieTile({
           path={movie.posterPath}
           title={movie.title}
           priority={priority}
-          sizes="(max-width: 640px) 40vw, (max-width: 1280px) 20vw, 180px"
+          sizes={sizes}
         />
       </div>
       <h3 className="mt-3 line-clamp-2 break-words text-sm font-semibold leading-tight group-hover:underline">
