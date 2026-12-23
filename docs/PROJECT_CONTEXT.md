@@ -8,6 +8,36 @@ Current branch: `design/v1.1-glass` (cut from `production`). Not merged. Carries
 Current status: WatchFlow v1 is LIVE and fully operational. The Production reminder gate passed owner-observed, and `watchflow-prod-reminders` is now ACTIVE at a one-minute cadence, confirmed ticking with state SUCCESS. `watchflow-prod-calendar` and both dev schedules remain paused. Remaining: the two Google Calendar OAuth values before the calendar schedule is activated, and the planned v1.1 UI/UX rebuild.
 This document records repository evidence, not assumptions about an uninspected Supabase project. Verify relevant statements against current code and update only affected sections after each milestone.
 
+## 2026-12-23 — Schedule opens on plans; mobile drawer tidied
+
+**Schedule.** The page is `grid xl:grid-cols-[22rem_minmax(0,1fr)]` with the
+form in the first column. Below `xl` those columns stack, so the form landed
+on top and you opened Schedule to a form instead of what you had scheduled.
+The form wrapper is now `order-last xl:order-none`. Verified live: at 375px
+and at 1024px the plans come first (Today at 241px / 208px, form at 770px /
+741px); at 1440px nothing moved, the form is still the left side panel at
+x=325 with the plans at x=688.
+
+**Mobile drawer.** The account block put the avatar alone on its own line
+above the name, which read as a stray circle. Photo, name and email now share
+one row with the theme toggle, and Sign out spans the width beneath.
+
+`AppNavigation` gained a `comfortable` flag used only by the drawer: 48px
+rows and `size-5` icons, because these are thumb targets rather than pointer
+targets. **The desktop sidebar is untouched** and keeps its denser default.
+
+A self-correction worth keeping: `comfortable` first also grew the group
+headings and the gaps between groups, and with twelve destinations that pushed
+more of the Account group out of view. The padding was reverted and the 48px
+rows kept. **9 of 12 destinations now fit without scrolling**, ending cleanly
+at Statistics.
+
+**Known and accepted:** Notifications, Import Movies and Settings sit below
+the fold in the drawer and need a scroll. Twelve destinations at a 48px touch
+target cannot all fit in 812px alongside a header and an account footer.
+Shrinking the rows to fit would trade a real touch target for one more
+visible row.
+
 ## 2026-12-23 — Library sorting and filters move into a sheet on phones
 
 Third attempt at the same problem, and the owner was right to reject the
