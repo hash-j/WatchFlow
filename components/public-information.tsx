@@ -20,7 +20,7 @@ export function PublicInformationLinks({ label }: { label: string }) {
       <ul className="flex flex-wrap gap-x-5 gap-y-2">
         {PUBLIC_INFORMATION_LINKS.map(({ href, label: text }) => (
           <li key={href}>
-            <Link href={href} className="inline-flex min-h-11 items-center rounded-sm text-sm underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+            <Link href={href} className="inline-flex min-h-11 items-center rounded-sm text-sm underline-offset-4 lg:min-h-0 lg:py-1 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
               {text}
             </Link>
           </li>
@@ -32,8 +32,8 @@ export function PublicInformationLinks({ label }: { label: string }) {
 
 export function PublicFooter() {
   return (
-    <footer className="depth-chrome border-t px-4 py-5 text-muted-foreground sm:px-6">
-      <div className="mx-auto flex max-w-6xl flex-col gap-2">
+    <footer className="depth-chrome border-t px-4 py-5 text-muted-foreground sm:px-6 lg:py-3">
+      <div className="mx-auto flex max-w-6xl flex-col gap-2 lg:flex-row lg:flex-wrap lg:items-center lg:justify-between lg:gap-x-6 lg:gap-y-1">
         <p className="text-sm font-medium text-foreground">WatchFlow</p>
         <PublicInformationLinks label="Public information" />
         <p className="text-sm"><SupportContactLink /></p>

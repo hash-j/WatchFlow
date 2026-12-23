@@ -30,8 +30,8 @@ export default function Home() {
   const [first, second, third] = features;
 
   return (
-    <div className="flex min-h-svh flex-col bg-background">
-    <main className="flex-1">
+    <div className="flex min-h-svh flex-col bg-background lg:h-svh">
+    <main className="flex flex-1 flex-col lg:min-h-0">
       <nav className="depth-chrome border-b">
         <div className="mx-auto flex min-h-16 max-w-6xl flex-wrap items-center justify-between gap-2 px-4 py-2 sm:px-6">
           <Link href="/" className="font-semibold tracking-tight">
@@ -52,23 +52,23 @@ export default function Home() {
         <AccountDeletedNotice />
       </Suspense>
 
-      <section className="mx-auto max-w-6xl px-4 py-12 sm:px-6 sm:py-16">
+      <section className="mx-auto flex w-full max-w-6xl flex-1 flex-col justify-center px-4 py-12 sm:px-6 sm:py-16 lg:py-6">
         {/* Neumorphic tiles extrude from a parent of the same tone, so the
             bento needs this mid-tone canvas underneath. */}
-        <div className="depth-canvas rounded-3xl p-4 sm:p-6">
+        <div className="depth-canvas w-full rounded-3xl p-4 sm:p-6 lg:p-5">
           <div className="grid grid-cols-2 gap-4 sm:gap-5 lg:grid-cols-6">
-            <div className="depth depth-accent col-span-2 rounded-2xl p-6 sm:p-10 lg:col-span-4 lg:row-span-2">
+            <div className="depth depth-accent col-span-2 rounded-2xl p-6 sm:p-10 lg:col-span-4 lg:row-span-2 lg:p-8">
               <p className="text-sm font-semibold uppercase tracking-[0.2em] text-muted-foreground">
                 Your movies, in flow
               </p>
-              <h1 className="mt-5 max-w-2xl break-words text-3xl font-bold tracking-tight sm:text-4xl lg:text-5xl">
+              <h1 className="mt-4 max-w-2xl break-words text-3xl font-bold tracking-tight sm:text-4xl lg:text-5xl">
                 Spend less time choosing. Watch more great movies.
               </h1>
-              <p className="mt-6 max-w-xl text-base leading-7 text-muted-foreground sm:text-lg sm:leading-8">
+              <p className="mt-4 max-w-xl text-base leading-7 text-muted-foreground sm:text-lg sm:leading-8 lg:mt-5">
                 WatchFlow gives you one calm place to build your library,
                 decide what to watch next, and plan the perfect movie night.
               </p>
-              <Button asChild size="lg" className="mt-8 w-full min-[420px]:w-auto">
+              <Button asChild size="lg" className="mt-6 w-full min-[420px]:w-auto lg:mt-7">
                 <Link href="/auth/sign-up">
                   Create your workspace
                   <ArrowRight className="ml-2 size-4" aria-hidden="true" />
