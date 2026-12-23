@@ -179,11 +179,17 @@ export function LibraryControls({
   facets,
   pagination,
   className,
+  // The phone renders these controls inside a sheet and the desktop renders
+  // them inline, so both exist in the markup and only one is ever displayed.
+  // The datalist ids have to differ between the two or the second copy's
+  // inputs would bind to the first copy's suggestions.
+  idPrefix = "library",
 }: {
   state: LibraryQueryState;
   facets: LibraryFacets;
   pagination: LibraryPagination;
   className?: string;
+  idPrefix?: string;
 }) {
   const activeFilterCount = countActiveLibraryFilters(state);
   const chips = getFilterChips(state);
@@ -349,12 +355,12 @@ export function LibraryControls({
             Director
             <Input
               name="director"
-              list="library-directors"
+              list={`${idPrefix}-directors`}
               maxLength={150}
               defaultValue={state.director ?? ""}
               placeholder="Any director"
             />
-            <datalist id="library-directors">
+            <datalist id={`${idPrefix}-directors`}>
               {facets.directors.map((director) => (
                 <option key={director} value={director} />
               ))}
@@ -379,11 +385,11 @@ export function LibraryControls({
               min={MIN_LIBRARY_RELEASE_YEAR}
               max={new Date().getUTCFullYear() + 5}
               step="1"
-              list="library-release-years"
+              list={`${idPrefix}-release-years`}
               defaultValue={state.year ?? ""}
               placeholder="Any year"
             />
-            <datalist id="library-release-years">
+            <datalist id={`${idPrefix}-release-years`}>
               {facets.years.map((year) => (
                 <option key={year} value={year} />
               ))}

@@ -7,6 +7,7 @@ import {
   LibraryControls,
   LibrarySearch,
 } from "@/components/library/library-controls";
+import { LibraryControlsSheet } from "@/components/library/library-controls-sheet";
 import { LibraryPagination } from "@/components/library/library-pagination";
 import { LibrarySelectionWorkspace } from "@/components/library/library-selection-workspace";
 import { LibraryMovieCard } from "@/components/movies/library-movie-card";
@@ -81,14 +82,27 @@ async function LibraryContent({ searchParams }: LibraryPageProps) {
 
       <LibrarySearch state={data.state} warnings={data.warnings} />
 
-      {/* On a phone the movies come first and the adjustments follow them.
-          Ordering, not a second render: the markup stays in reading order for
-          assistive technology, and desktop keeps the controls above the grid. */}
+      {/* Phone: one button at the top opens the controls in a sheet, so the
+          Library opens on movies without burying sorting at the end of the
+          page. Desktop keeps them inline above the grid. Each copy is
+          rendered once and only one is ever displayed, so `hidden` keeps the
+          other out of the accessibility tree entirely. */}
+      <LibraryControlsSheet
+        activeFilterCount={countActiveLibraryFilters(data.state)}
+      >
+        <LibraryControls
+          state={data.state}
+          facets={data.facets}
+          pagination={data.pagination}
+          idPrefix="library-sheet"
+        />
+      </LibraryControlsSheet>
+
       <LibraryControls
         state={data.state}
         facets={data.facets}
         pagination={data.pagination}
-        className="order-last lg:order-none"
+        className="hidden lg:block"
       />
 
       {data.items.length === 0 ? (
