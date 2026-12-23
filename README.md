@@ -9,6 +9,10 @@ scheduled reminders in-app and through browser push.
 Everything a member stores is private to their account. There are no public
 profiles, shared lists, social feeds or cross-user analytics.
 
+v1 is live. WatchFlow installs to a phone or desktop from the browser — there
+is no app store build — and runs as a standalone app with its own icon,
+offline shell and push reminders.
+
 ## Scope
 
 **v1 is movies only.** Series/TV support and payments are out of scope and
@@ -48,8 +52,41 @@ over time, rating distribution and top-rated movies.
 preferences, browser push subscriptions and scheduled movie reminders with a
 configurable lead time (15 minutes, 30 minutes, 1 hour, 3 hours or 1 day).
 
+**Installable app (PWA)** — installs from the browser to a phone or desktop
+home screen and runs standalone. On phones the interface drops to a bottom tab
+bar for the four main destinations with the rest behind a drawer; safe-area
+insets are honoured, so the app sits correctly around a notch and home
+indicator. `/install` is a shareable page that detects the visitor's platform
+and gives the one instruction that applies to it.
+
+**First-run walkthrough** — a five-step introduction on first open, ending
+with an offer to turn on reminders. The permission request is fired from that
+tap and no other way, because iOS only honours it from a user gesture and a
+refusal is permanent. It can be replayed from Settings.
+
 **Data controls** — CSV import, CSV and JSON export, library deletion and
 account deletion.
+
+## Interface
+
+The application screens share one material rather than a set of per-page
+styles. Surfaces sit on a four-step elevation ramp — chrome, page, panel,
+raised — so depth comes from layering instead of borders or drop shadows,
+which is what makes it hold up on a dark theme. The accent is the gold from
+the logo and is already the palette's `--ring`, so nothing needed recolouring.
+
+Pages are poster-led: the dashboard, library, queue and schedule show real
+artwork rather than text lists. Motion is used to explain state and nothing
+else — an entrance stagger, a hover lift, a count-up on the stat row. There is
+no scroll-jacking, parallax or animated gradient, and `prefers-reduced-motion`
+resolves animations to their final state rather than skipping them, so content
+is never left invisible.
+
+On phones the shell is different rather than merely narrower: a bottom tab bar
+carries the four main destinations, a drawer holds the rest, and there is no
+top title bar — the page's own heading already names the screen. Library
+filters and sorting live behind a button and sheet at the top of the page, so
+the movies are the first thing on screen.
 
 ## Tech stack
 
@@ -214,6 +251,18 @@ version, bounded retries, and automatic cleanup of subscriptions the push
 service reports as gone. Push-service acceptance is recorded as acceptance, not
 as proof the OS displayed the notification.
 
+Reminders are on by default, 15 minutes ahead. Preference rows are created by
+a database trigger supplying only the user ID, so defaults are set on the
+columns themselves; before this they defaulted to off with a 60-minute lead,
+which meant the feature was dormant for anyone who never opened Settings.
+`push_notifications_enabled` is deliberately left defaulting to false, because
+it records that a real browser subscription exists.
+
+Scheduling is timezone-aware, and a profile with no timezone falls back to
+UTC — which silently shifts every reminder for anyone who never set one. The
+app therefore adopts the device's timezone once, and only when no timezone was
+ever chosen, so a deliberate choice is never overwritten.
+
 Email and weekly summaries are not delivered; those preferences are stored for
 future use and labelled as such in the UI.
 
@@ -228,14 +277,26 @@ Both require a bearer matching `WATCHFLOW_SCHEDULER_SECRET` and verify that the
 configured Supabase project matches `WATCHFLOW_EXPECTED_SUPABASE_PROJECT_REF`
 before doing any work. They return aggregate counters only.
 
-Upstash QStash is the intended automatic trigger: it calls each endpoint on a
-cron schedule. Work is claimed in bounded batches with row locks and leases, so
+Upstash QStash is the automatic trigger: it calls each endpoint on a cron
+schedule. Work is claimed in bounded batches with row locks and leases, so
 overlapping ticks cannot double-process a job. A repository GitHub Actions
 workflow can invoke the same endpoints, but it is gated behind repository
 variables and stays disabled; running two triggers at once is not supported.
 
-`vercel.json` also declares Vercel Cron entries for the same paths. Only one
-trigger should ever be active per environment.
+**The reminder schedule runs every five minutes, not every minute**, and the
+difference matters. QStash's free tier allows 1,000 messages a day; a
+per-minute cron attempts 1,440, so it exhausted the allowance roughly
+16.7 hours into every day and then stopped firing — silently, because the
+schedule still reported itself as unpaused. Five minutes is 288 messages a
+day. The reminder lead time is 15 minutes, so a reminder now arrives 10–15
+minutes ahead rather than exactly 15.
+
+A reminder whose film has already started is never delivered: the claim
+function's eligibility join requires `scheduled_for > now()`, so a job that
+missed its window is marked skipped rather than sent late.
+
+Vercel Cron entries were removed from `vercel.json` during release
+preparation. Only one trigger should ever be active per environment.
 
 ## Google Calendar
 
@@ -307,6 +368,15 @@ without printing them.
 
 - Deploy targets are Vercel projects; development and production use separate
   Vercel projects and separate Supabase projects.
+- **Functions must run in the same region as the database.** `vercel.json`
+  pins `regions: ["bom1"]` to sit alongside the production Supabase project in
+  `ap-south-1`. Before this, functions ran in Washington and queried Mumbai on
+  every request: average page response was 3.3s. Co-locating them brought it
+  to 735ms warm.
+- A Supabase free project is paused after roughly a week without database
+  activity. The reminder schedule's own queries keep production awake while it
+  runs; `.github/workflows/keep-supabase-awake.yml` is an unconditional daily
+  backstop and needs its repository secrets set to do anything.
 - Every required environment variable must exist in the target's own scope
   before deploying. Preview deployments must never receive production database
   credentials.
@@ -321,24 +391,32 @@ without printing them.
 
 ## Project status
 
-v1 is movies-only and feature-complete, with application development frozen
-pending release. The latest full local gate passed: 150 Vitest files / 1,260
-tests, TypeScript, ESLint, the post-build client-secret scan, and a successful
-remote production build. The scheduled reminder path has passed end-to-end
-acceptance on the development environment, including an owner-confirmed browser
-push.
+**v1 is released and running in production.** All 30 migrations are applied,
+the reminder scheduler is live, and scheduled push delivery has been confirmed
+end to end by the owner on a real device.
 
-Remaining work is release infrastructure rather than application code:
-production environment variables, the production migration run, preview/
-production isolation, and the scheduler acceptance checkpoint.
-`docs/WATCHFLOW_V1_RELEASE_CHECKLIST.md` tracks the current gate status and
-`docs/PROJECT_CONTEXT.md` is the canonical handoff document.
+The latest full gate passed: 150 Vitest files / 1,262 tests, TypeScript,
+ESLint, the post-build client-secret scan and a successful production build.
+
+Since the release the work has been interface and correctness rather than new
+features: the dashboard material described above, the mobile shell, the
+first-run walkthrough, and a run of fixes found by testing on a real phone —
+server actions that changed data without refreshing any view of it, a
+notification badge that rendered as a blank square because Android draws it
+from the alpha channel alone, a reminder tap that did nothing because a
+rejected `WindowClient.navigate()` was awaited without a catch, and the
+reminder and timezone defaults described under Notifications.
+
+`docs/PROJECT_CONTEXT.md` is the canonical handoff document and records each
+of these with its cause.
 
 ## Post-v1 roadmap
 
 - **Series / TV integration** — deliberately excluded from v1
-- **Android / Play distribution** — the PWA is implemented; packaging, signing
-  and store submission are a separate phase (`docs/ANDROID_PLAY_RELEASE.md`)
+- **Android / Play distribution** — the PWA is implemented and polished for
+  phones; packaging, signing and store submission remain a separate phase
+  (`docs/ANDROID_PLAY_RELEASE.md`). A custom domain is the more useful next
+  step, since the install link is currently a `vercel.app` address
 - **UI and UX polish** — nine deferred low-severity findings covering date
   format consistency, CSV status naming, import step messaging, empty-state
   tidying, form control styling, accessible names and post-login deep links
