@@ -1,5 +1,5 @@
 const CACHE_PREFIX = "watchflow-static-";
-const CACHE_NAME = `${CACHE_PREFIX}v2`;
+const CACHE_NAME = `${CACHE_PREFIX}v3`;
 const OFFLINE_URL = "/offline.html";
 const PRECACHE_URLS = [
   OFFLINE_URL,
@@ -7,6 +7,7 @@ const PRECACHE_URLS = [
   "/icons/watchflow-512.png",
   "/icons/watchflow-maskable-512.png",
   "/icons/watchflow-apple-180.png",
+  "/icons/watchflow-badge-96.png",
 ];
 
 function isCacheableStaticAsset(url) {
@@ -139,7 +140,7 @@ self.addEventListener("push", (event) => {
     self.registration.showNotification(payload.title, {
       body: payload.body,
       icon: "/icons/watchflow-192.png",
-      badge: "/icons/watchflow-192.png",
+      badge: "/icons/watchflow-badge-96.png",
       image: payload.imageUrl,
       tag: payload.notificationId
         ? `watchflow-${payload.notificationId}`
@@ -162,11 +163,32 @@ self.addEventListener("notificationclick", (event) => {
     self.clients
       .matchAll({ type: "window", includeUncontrolled: true })
       .then(async (clients) => {
-        const existing = clients.find((client) => client.url.startsWith(self.location.origin));
+        const existing = clients.find((client) =>
+          client.url.startsWith(self.location.origin),
+        );
+
         if (existing) {
-          await existing.navigate(targetUrl);
-          return existing.focus();
+          // `navigate()` rejects outright when the window is not controlled
+          // by this worker — which is the normal state for a tab that was
+          // open before the worker took over. The old code awaited it with
+          // no catch, so the rejection ended the whole handler and the tap
+          // appeared to do nothing at all. Focus first, so the app at least
+          // comes forward, then try to move it and fall back to a new
+          // window if the move is refused.
+          try {
+            await existing.focus();
+          } catch {
+            // A refused focus still leaves navigation worth trying.
+          }
+
+          try {
+            await existing.navigate(targetUrl);
+            return;
+          } catch {
+            // Fall through and open a window instead.
+          }
         }
+
         return self.clients.openWindow(targetUrl);
       }),
   );

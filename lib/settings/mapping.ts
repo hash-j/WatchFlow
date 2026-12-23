@@ -58,6 +58,17 @@ export function mapProfileSettings(value: unknown): ProfileSettings {
   };
 }
 
+/**
+ * A stored boolean wins; anything else (column absent, null, a row that does
+ * not exist yet) falls back to the documented default. Previously each field
+ * spelled its own default inline as `=== true` or `!== false`, so the real
+ * defaults lived in two places and could drift from
+ * `DEFAULT_USER_PREFERENCES` without anything failing.
+ */
+function booleanValue(value: unknown, fallback: boolean) {
+  return typeof value === "boolean" ? value : fallback;
+}
+
 export function mapUserPreferences(value: unknown): UserPreferences {
   const record = isRecord(value) ? value : {};
 
@@ -89,9 +100,14 @@ export function mapUserPreferences(value: unknown): UserPreferences {
       TIME_FORMATS,
       DEFAULT_USER_PREFERENCES.timeFormat,
     ) as TimeFormat,
-    showAdultResults: record.show_adult_results === true,
-    includeUnreleasedMovies:
-      record.include_unreleased_movies !== false,
+    showAdultResults: booleanValue(
+      record.show_adult_results,
+      DEFAULT_USER_PREFERENCES.showAdultResults,
+    ),
+    includeUnreleasedMovies: booleanValue(
+      record.include_unreleased_movies,
+      DEFAULT_USER_PREFERENCES.includeUnreleasedMovies,
+    ),
     preferredLanguage: enumValue(
       record.preferred_language,
       SUPPORTED_LANGUAGES,
@@ -102,23 +118,43 @@ export function mapUserPreferences(value: unknown): UserPreferences {
       MOVIES_PER_PAGE_OPTIONS,
       DEFAULT_USER_PREFERENCES.moviesPerPage,
     ),
-    emailNotificationsEnabled: record.email_notifications_enabled === true,
-    pushNotificationsEnabled: record.push_notifications_enabled === true,
-    scheduleRemindersEnabled: record.schedule_reminders_enabled === true,
+    emailNotificationsEnabled: booleanValue(
+      record.email_notifications_enabled,
+      DEFAULT_USER_PREFERENCES.emailNotificationsEnabled,
+    ),
+    pushNotificationsEnabled: booleanValue(
+      record.push_notifications_enabled,
+      DEFAULT_USER_PREFERENCES.pushNotificationsEnabled,
+    ),
+    scheduleRemindersEnabled: booleanValue(
+      record.schedule_reminders_enabled,
+      DEFAULT_USER_PREFERENCES.scheduleRemindersEnabled,
+    ),
     reminderOffsetMinutes: numericOption(
       record.reminder_offset_minutes,
       REMINDER_OFFSET_OPTIONS,
       DEFAULT_USER_PREFERENCES.reminderOffsetMinutes,
     ),
-    weeklySummaryEnabled: record.weekly_summary_enabled === true,
-    notificationMovieStatusEnabled:
-      record.notification_movie_status_enabled !== false,
-    notificationWatchNextEnabled:
-      record.notification_watch_next_enabled !== false,
-    notificationCustomListsEnabled:
-      record.notification_custom_lists_enabled !== false,
-    notificationImportsEnabled:
-      record.notification_imports_enabled !== false,
+    weeklySummaryEnabled: booleanValue(
+      record.weekly_summary_enabled,
+      DEFAULT_USER_PREFERENCES.weeklySummaryEnabled,
+    ),
+    notificationMovieStatusEnabled: booleanValue(
+      record.notification_movie_status_enabled,
+      DEFAULT_USER_PREFERENCES.notificationMovieStatusEnabled,
+    ),
+    notificationWatchNextEnabled: booleanValue(
+      record.notification_watch_next_enabled,
+      DEFAULT_USER_PREFERENCES.notificationWatchNextEnabled,
+    ),
+    notificationCustomListsEnabled: booleanValue(
+      record.notification_custom_lists_enabled,
+      DEFAULT_USER_PREFERENCES.notificationCustomListsEnabled,
+    ),
+    notificationImportsEnabled: booleanValue(
+      record.notification_imports_enabled,
+      DEFAULT_USER_PREFERENCES.notificationImportsEnabled,
+    ),
   };
 }
 

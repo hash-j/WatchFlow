@@ -7,7 +7,6 @@ import { usePathname } from "next/navigation";
 
 import {
   AppNavigation,
-  getNavigationTitle,
   navigation,
 } from "@/components/app-navigation";
 import { cn } from "@/lib/utils";
@@ -50,7 +49,6 @@ export function MobileAppNavigation({
   const pathname = usePathname();
   const dialogRef = useRef<HTMLDialogElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
-  const currentTitle = getNavigationTitle(pathname);
 
   function closeDrawer() {
     dialogRef.current?.close();
@@ -62,17 +60,6 @@ export function MobileAppNavigation({
 
   return (
     <>
-    <header className="depth-chrome pt-safe px-safe sticky top-0 z-40 border-b lg:hidden">
-      <div className="flex min-h-16 min-w-0 items-center gap-3 px-4 sm:px-6">
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-xs font-medium text-muted-foreground">
-            WatchFlow
-          </p>
-          <p className="truncate text-sm font-semibold">{currentTitle}</p>
-        </div>
-        <ThemeSwitcher />
-      </div>
-
       <dialog
         ref={dialogRef}
         aria-label="Main navigation"
@@ -138,7 +125,6 @@ export function MobileAppNavigation({
           </div>
         </div>
       </dialog>
-    </header>
 
       {/* The bottom bar is what makes this read as an app rather than a
           site. It is fixed, so the shell renders a spacer of the same

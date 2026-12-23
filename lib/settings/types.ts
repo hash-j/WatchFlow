@@ -69,9 +69,12 @@ export const DEFAULT_USER_PREFERENCES: UserPreferences = {
   moviesPerPage: 24,
   emailNotificationsEnabled: false,
   pushNotificationsEnabled: false,
-  scheduleRemindersEnabled: false,
-  reminderOffsetMinutes: 60,
-  weeklySummaryEnabled: false,
+  // Mirrors the column defaults set in
+  // `202612240001_reminders_on_by_default.sql`. A reminder feature nobody
+  // switches on is a reminder feature that does not exist.
+  scheduleRemindersEnabled: true,
+  reminderOffsetMinutes: 15,
+  weeklySummaryEnabled: true,
   notificationMovieStatusEnabled: true,
   notificationWatchNextEnabled: true,
   notificationCustomListsEnabled: true,

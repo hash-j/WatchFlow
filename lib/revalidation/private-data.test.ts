@@ -84,6 +84,29 @@ describe("private-data revalidation architecture", () => {
     expect(revalidatePath.mock.calls).toEqual([["/lists"]]);
   });
 
+  it("invalidates the views a mutation's own response renders synchronously", () => {
+    // Deferring these through `after()` sends the Server Action response
+    // before the cache is invalidated, so the user sees pre-mutation state
+    // until they reload — the Schedule and Watch Next "nothing happened"
+    // fault. Notification invalidation is deliberately exempt below.
+    for (const invalidate of [
+      revalidateLibraryDerivedViews,
+      revalidateListViews,
+      revalidateOnboardingPreferenceViews,
+      revalidateApplicationPreferenceViews,
+      revalidateQueueViews,
+      revalidateListOrderViews,
+    ]) {
+      revalidatePath.mockReset();
+      after.mockClear();
+
+      invalidate();
+
+      expect(revalidatePath.mock.calls.length).toBeGreaterThan(0);
+      expect(after).not.toHaveBeenCalled();
+    }
+  });
+
   it("defers notification feed and shell invalidation until after the response", () => {
     revalidateNotificationViews();
 

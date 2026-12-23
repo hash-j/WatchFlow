@@ -6,6 +6,7 @@ import { LogoutButton } from "@/components/logout-button";
 import { MobileAppNavigation } from "@/components/mobile-app-navigation";
 import { InstallPrompt } from "@/components/pwa/install-prompt";
 import { WelcomeTour } from "@/components/onboarding/welcome-tour";
+import { TimezoneSync } from "@/components/settings/timezone-sync";
 import { ThemeSwitcher } from "@/components/theme-switcher";
 import { UserAvatar } from "@/components/artwork/user-avatar";
 
@@ -76,7 +77,9 @@ export function AppShell({
         {/* Opens itself on a first visit, so the walkthrough and the
             reminders offer find the user rather than the other way round. */}
         <WelcomeTour />
+        <TimezoneSync />
         <InstallPrompt />
+        <div aria-hidden="true" className="pt-safe lg:hidden" />
         <main className="min-w-0 px-4 py-6 sm:px-6 sm:py-8 lg:px-8 lg:py-10">
           {children}
         </main>
