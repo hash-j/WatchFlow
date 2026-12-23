@@ -2,6 +2,8 @@
 
 import "server-only";
 
+import { revalidatePath } from "next/cache";
+
 import { isValidTimeZone } from "@/lib/library/timezone";
 import { logSupabaseError } from "@/lib/supabase/error-logging";
 import { authenticateSettings } from "@/lib/settings/supabase-settings";
@@ -64,5 +66,8 @@ export async function adoptDetectedTimezoneAction(
   }
 
   revalidateLibraryDerivedViews({ movieDetails: false });
+  // The profile screen is where the zone is shown and edited, so it has to
+  // reflect an adopted zone too — otherwise Settings keeps claiming UTC.
+  revalidatePath("/settings/profile");
   return { status: "updated" };
 }

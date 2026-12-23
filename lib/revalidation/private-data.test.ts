@@ -15,6 +15,7 @@ import {
   revalidateLibraryDerivedViews,
   revalidateListOrderViews,
   revalidateListViews,
+  revalidateNotificationPreferenceViews,
   revalidateNotificationViews,
   revalidateOnboardingPreferenceViews,
   revalidateQueueViews,
@@ -96,6 +97,7 @@ describe("private-data revalidation architecture", () => {
       revalidateApplicationPreferenceViews,
       revalidateQueueViews,
       revalidateListOrderViews,
+      revalidateNotificationPreferenceViews,
     ]) {
       revalidatePath.mockReset();
       after.mockClear();
@@ -105,6 +107,17 @@ describe("private-data revalidation architecture", () => {
       expect(revalidatePath.mock.calls.length).toBeGreaterThan(0);
       expect(after).not.toHaveBeenCalled();
     }
+  });
+
+  it("refreshes the pages that display notification settings", () => {
+    // Saving these, or toggling push, used to change stored state while
+    // every cached view of it stayed put, so navigating back to Settings
+    // showed the old values.
+    revalidateNotificationPreferenceViews();
+
+    expect(revalidatePath.mock.calls).toEqual([["/settings"], ["/schedule"]]);
+    // The page that owns the form stays out of it on purpose.
+    expect(revalidatePath).not.toHaveBeenCalledWith("/settings/notifications");
   });
 
   it("defers notification feed and shell invalidation until after the response", () => {

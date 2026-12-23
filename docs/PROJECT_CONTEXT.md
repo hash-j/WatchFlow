@@ -8,6 +8,63 @@ Current branch: `design/v1.1-glass` (cut from `production`). Not merged. Carries
 Current status: WatchFlow v1 is LIVE and fully operational. The Production reminder gate passed owner-observed, and `watchflow-prod-reminders` is now ACTIVE at a one-minute cadence, confirmed ticking with state SUCCESS. `watchflow-prod-calendar` and both dev schedules remain paused. Remaining: the two Google Calendar OAuth values before the calendar schedule is activated, and the planned v1.1 UI/UX rebuild.
 This document records repository evidence, not assumptions about an uninspected Supabase project. Verify relevant statements against current code and update only affected sections after each milestone.
 
+## 2026-12-24 — Sweep for more faults of the same kind
+
+Asked to look for more of what phone testing turned up: state that changes
+without the views of it changing, and wrongness that never announces itself.
+
+**Mutations that never revalidated.** Audited every exported Server Action.
+Most of the hits were read-only (`parseCsvAction`, `matchCsvRowsAction`,
+`getBulkListChoicesAction`, `pickMovieAction`) or already redirect
+(onboarding). Three were real:
+
+- `updateNotificationPreferencesAction` invalidated nothing at all, while its
+  sibling `updateApplicationPreferencesAction` had always called
+  `revalidateApplicationPreferenceViews`. The half was simply missed.
+- `savePushSubscriptionAction` and `disablePushNotificationsAction` flip
+  `push_notifications_enabled` and invalidated nothing.
+- `adoptDetectedTimezoneAction`, added earlier the same day, revalidated the
+  library views but not `/settings/profile` — the one page that displays the
+  timezone. Self-inflicted, same class, fixed with the rest.
+
+New `revalidateNotificationPreferenceViews()` covers `/settings` and
+`/schedule`. It deliberately does **not** cover `/settings/notifications`:
+`lib/settings/actions.test.ts` pins that page's absence, because it owns the
+form being submitted and its local state is already authoritative after a
+save — the same reasoning that lets a movie-detail edit skip its own detail
+route. The first attempt included it and the pinned test caught it, which is
+the test doing its job.
+
+**A false-failure risk found while fixing that.** Putting the revalidation
+inside the push actions' `try` made a cache error report "Push notifications
+could not be enabled" for a subscription that had in fact been saved. It now
+runs through a small guarded helper outside that path: a stale view beats a
+false failure.
+
+**Reminder offset changes are handled properly** — checked rather than
+assumed. `watchflow_preferences_sync_scheduled_reminders` fires on updates to
+`schedule_reminders_enabled` and `reminder_offset_minutes` and resyncs
+existing jobs, so the earlier defaults migration propagated correctly. All
+7 jobs in production carry a 15-minute offset.
+
+**Open finding, not fixed: reminder delivery has no staleness guard.**
+`watchflow_claim_scheduled_reminders` selects `where reminder_at <= now()`
+with no lower bound, so a job that missed its moment is delivered whenever
+the worker next runs, however late, still worded as though the film is about
+to start. This is not hypothetical: at the time of writing production holds
+**three pending jobs with 0 attempts**, due 21:00, 21:05 and 21:15 UTC on
+2026-12-23, undelivered because the QStash schedule is still inside the
+rate-limited window from the earlier per-minute cadence. When the quota
+resets they will fire roughly three hours late. Fixing it means a cutoff in
+the claim function (skip, do not deliver, beyond some window) — a database
+function change, so it needs the owner's approval and a migration.
+
+Note for future queries: the table is `scheduled_notification_jobs`, not
+`scheduled_reminders`, despite the migration filename
+`202609280001_part_18i_scheduled_reminders.sql`.
+
+Checks: `tsc --noEmit` clean, `eslint .` clean, 1262/1262 tests.
+
 ## 2026-12-24 — Five faults from phone testing, and why each was invisible
 
 The owner tested the installed app on his phone and reported a list. Every

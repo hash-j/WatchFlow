@@ -61,6 +61,27 @@ export function revalidateListOrderViews() {
   revalidatePath("/lists");
 }
 
+/**
+ * Notification SETTINGS, which is a different thing from the notification
+ * feed below. Saving these, or turning push on or off, left every other view
+ * of that state cached and stale.
+ *
+ * `/settings/notifications` is deliberately NOT here. `lib/settings/actions.test.ts`
+ * pins its absence: that page owns the form being submitted, and its local
+ * state is already authoritative once the save succeeds — the same reasoning
+ * that lets a movie-detail edit skip its own detail route. Invalidating the
+ * page under an open form buys nothing and risks resetting it.
+ *
+ * `/schedule` matters because the reminder offset is shown there and a
+ * database trigger resyncs existing reminders when it changes, so that page
+ * genuinely is out of date. `/settings` is the index that summarises it.
+ */
+export function revalidateNotificationPreferenceViews() {
+  for (const path of ["/settings", "/schedule"]) {
+    revalidatePath(path);
+  }
+}
+
 export function revalidateNotificationViews() {
   after(() => {
     revalidatePath("/notifications");

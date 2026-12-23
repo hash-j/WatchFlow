@@ -32,6 +32,7 @@ import {
 import { logSupabaseError } from "@/lib/supabase/error-logging";
 import {
   revalidateApplicationPreferenceViews,
+  revalidateNotificationPreferenceViews,
   revalidateLibraryDerivedViews,
 } from "@/lib/revalidation/private-data";
 
@@ -189,6 +190,7 @@ export async function updateNotificationPreferencesAction(
       session.user.id,
       parsed.data,
     );
+    revalidateNotificationPreferenceViews();
     return {
       status: "success",
       message: "Notification preferences saved.",
