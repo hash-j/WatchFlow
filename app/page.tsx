@@ -52,12 +52,12 @@ export default function Home() {
         <AccountDeletedNotice />
       </Suspense>
 
-      <section className="mx-auto flex w-full max-w-6xl flex-1 flex-col justify-center px-4 py-12 sm:px-6 sm:py-16 lg:py-6">
+      <section className="mx-auto flex w-full max-w-6xl flex-1 flex-col justify-center px-4 py-12 sm:px-6 sm:py-16 lg:min-h-0 lg:py-6">
         {/* Neumorphic tiles extrude from a parent of the same tone, so the
             bento needs this mid-tone canvas underneath. */}
-        <div className="depth-canvas w-full rounded-3xl p-4 sm:p-6 lg:p-5">
-          <div className="grid grid-cols-2 gap-4 sm:gap-5 lg:grid-cols-6">
-            <div className="depth depth-accent col-span-2 rounded-2xl p-6 sm:p-10 lg:col-span-4 lg:row-span-2 lg:p-8">
+        <div className="depth-canvas flex w-full rounded-3xl p-4 sm:p-6 lg:min-h-0 lg:flex-1 lg:flex-col lg:p-5">
+          <div className="grid grid-cols-2 gap-4 sm:gap-5 lg:min-h-0 lg:flex-1 lg:grid-cols-6 lg:grid-rows-[minmax(0,1fr)_minmax(0,1fr)_auto]">
+            <div className="depth depth-accent col-span-2 rounded-2xl p-6 sm:p-10 lg:col-span-4 lg:row-span-2 lg:flex lg:flex-col lg:justify-center lg:p-10">
               <p className="text-sm font-semibold uppercase tracking-[0.2em] text-muted-foreground">
                 Your movies, in flow
               </p>
