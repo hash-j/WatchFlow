@@ -95,17 +95,17 @@ export function StatisticsSummary({ result }: { result: StatisticsResult }) {
           </p>
         </div>
       </div>
-      <dl className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+      <dl className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3 xl:grid-cols-5">
         {cards.map((card) => (
           <div
             key={card.testId}
-            className="min-w-0 rounded-xl glass glass-hairline p-5"
+            className="min-w-0 rounded-xl glass glass-hairline p-4 sm:p-5"
           >
             <dt className="text-sm font-medium text-muted-foreground">
               {card.label}
             </dt>
             <dd
-              className="mt-2 break-words text-2xl font-bold tracking-tight"
+              className="mt-2 break-words text-xl font-bold tracking-tight sm:text-2xl"
               data-testid={card.testId}
             >
               {card.value}

@@ -208,7 +208,9 @@ export function LibraryControls({
               ))}
             </Select>
           </label>
-          <Button type="submit" variant="outline" className="col-span-2 lg:col-span-1">
+          {/* Pairs with "Per page" on a phone. It used to span the full width
+              on its own row, leaving an empty cell beside the page size. */}
+          <Button type="submit" variant="outline" className="self-end lg:col-span-1">
             Apply
           </Button>
         </form>
