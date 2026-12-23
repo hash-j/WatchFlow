@@ -8,6 +8,58 @@ Current branch: `design/v1.1-glass` (cut from `production`). Not merged. Carries
 Current status: WatchFlow v1 is LIVE and fully operational. The Production reminder gate passed owner-observed, and `watchflow-prod-reminders` is now ACTIVE at a one-minute cadence, confirmed ticking with state SUCCESS. `watchflow-prod-calendar` and both dev schedules remain paused. Remaining: the two Google Calendar OAuth values before the calendar schedule is activated, and the planned v1.1 UI/UX rebuild.
 This document records repository evidence, not assumptions about an uninspected Supabase project. Verify relevant statements against current code and update only affected sections after each milestone.
 
+## 2026-12-24 — Supabase pausing, and a QStash cadence that is over the free tier
+
+The owner cannot spend money on the project at present and asked for the
+Supabase inactivity pause to be solved for free.
+
+**The pause is largely already solved for Production, as a side effect.**
+Supabase's own guide says a Free project is paused when it receives too
+little *database* activity over a rolling week, and that "a few user requests
+to the database each day over the previous week" is enough to stay awake.
+The QStash schedule `watchflow-prod-reminders` calls
+`/api/internal/notifications/scheduled-reminders`, which runs
+`executeScheduledReminders()` → `client.rpc("watchflow_claim_scheduled_reminders", ...)`
+on **every tick**. That is real database work every time it fires, so while
+that schedule runs, Production cannot go inactive. `watchflow-dev` has no
+schedule, which is why the project that kept pausing was always the dev one.
+
+**A real cost problem was found while checking this.** The schedule runs at
+`* * * * *` — every minute, which is **1,440 QStash messages a day**. The
+QStash free tier is **1,000 messages a day** (raised from 500 at GA), and
+each retry counts as another message. So the current cadence runs over the
+free allowance every single day. Upstash describes the daily cap as a soft
+limit now, but sustained overuse can bring 429s, and on pay-as-you-go it is
+billable at $1 per 100K.
+
+**Recommended:** move the schedule to `*/5 * * * *` — 288 messages a day,
+comfortably inside the free tier, and still ~288 database touches a day,
+which is far above the "few requests a day" bar. The reminder lead time is 15
+minutes, so a five-minute cadence delivers a reminder 10–15 minutes ahead
+instead of exactly 15, which is immaterial for a movie night. **Not yet
+done:** the saved QStash token in `E:\watchflow-backups\qstash-token.txt` now
+returns "unable to authenticate: invalid token", so the schedule could not be
+inspected or edited from here. It needs either a new token or a change in the
+Upstash console. **The schedule's current live state is therefore unverified**
+— it may already have been rate limited.
+
+**`.github/workflows/keep-supabase-awake.yml` (new).** A free backstop on
+GitHub's runners: one real PostgREST query per project per day. It exists
+because the keep-awake property above is a *side effect* of the reminder
+schedule, not a guarantee — if that schedule is ever paused, rate limited or
+deleted, nothing else touches the database. Needs four repository secrets
+(`SUPABASE_PROD_URL`, `SUPABASE_PROD_ANON_KEY`, and the dev pair); a project
+whose secrets are missing is skipped, so it can be set up one at a time. The
+anon key is safe in a secret and is already public in browser code, protected
+by RLS. Caveat recorded in the file: GitHub disables scheduled workflows
+after 60 days of repository inactivity.
+
+**Cost correction given to the owner.** The previous turn said real users
+would mean about $25/month for Supabase Pro. That overstated it: the Free
+tier's capacity (500MB database, 50k monthly active users) is far beyond a
+handful of friends. The pause is the real constraint, and it is free to fix.
+Pro is a scale decision, not an entry fee.
+
 ## 2026-12-23 — First-run walkthrough and the reminders offer
 
 The owner installed the PWA, liked it, and asked for two things: the
