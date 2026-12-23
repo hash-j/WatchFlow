@@ -8,6 +8,46 @@ Current branch: `design/v1.1-glass` (cut from `production`). Not merged. Carries
 Current status: WatchFlow v1 is LIVE and fully operational. The Production reminder gate passed owner-observed, and `watchflow-prod-reminders` is now ACTIVE at a one-minute cadence, confirmed ticking with state SUCCESS. `watchflow-prod-calendar` and both dev schedules remain paused. Remaining: the two Google Calendar OAuth values before the calendar schedule is activated, and the planned v1.1 UI/UX rebuild.
 This document records repository evidence, not assumptions about an uninspected Supabase project. Verify relevant statements against current code and update only affected sections after each milestone.
 
+## 2026-12-23 — mobile UI/UX review at 375px (design, not just overflow)
+
+The earlier mobile sweep proved nothing *overflows*. This pass judged how the
+screens actually read on a phone, which is a different question, and found two
+density problems that overflow checks cannot see.
+
+**Statistics — fixed, the big one.** The page ran to 7.3 screens, and the first
+two and a half were nine summary cards stacked one per row before any chart
+appeared. The grid was `sm:grid-cols-2`, so phones got a single column. It is
+now two across below `sm`, with `p-4` and a `text-xl` value so "171h 58m"
+still fits half a 375px screen. Result: **7.3 → 6.5 screens, and the first
+chart moved from ~2030px to 1211px.** No text was dropped, so nothing is lost
+to screen readers. Verified live: cards 166px wide, right column ends at 359
+of 375, nothing clipped.
+
+**Library — improved, not solved.** The first poster sat 898px down: more than
+a full screen of controls before a single movie. "Per page" sat in a half row
+with an empty cell beside it while "Apply" took a whole row; they now share
+one. **898 → 842px.** Honest about the limit: the toolbar panel itself is
+~270px and that is what still dominates.
+
+**Deliberately NOT done, with the reason.** Collapsing the sort/view toolbar
+behind a disclosure on phones while leaving it open on desktop cannot be done
+with `<details>` and CSS alone — a probe in the live browser showed a closed
+`<details>` did not reliably hide the forced-visible child, so the usual
+media-query hack is not dependable. Doing it properly needs a client-side
+toggle, which this page does not currently need (`AGENTS.md`: Server
+Components by default). That is a deliberate design change to decide on, not
+something to slip in.
+
+**Reviewed and found sound on mobile:** Schedule (native date/time pickers,
+1.7 screens), Lists, Picker, Watch Next, Settings, movie detail, and the nav
+drawer. Dashboard is 3.0 screens with the hero first; the apparent void under
+"Planned today" was lazy images mid-load, not a layout gap.
+
+**Screenshot caution for next time:** the Browser pane captures a frame wider
+than the emulated viewport, so content can *look* clipped at the right edge
+when it is not. Confirm with `getBoundingClientRect()` against `clientWidth`
+before calling it a bug.
+
 ## 2026-12-23 — mobile verified on signed-in pages; the gap is closed
 
 The outstanding "mobile unverified" gap from the v1.1 UX pass is now closed.
