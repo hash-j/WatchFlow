@@ -8,6 +8,62 @@ Current branch: `design/v1.1-glass` (cut from `production`). Not merged. Carries
 Current status: WatchFlow v1 is LIVE and fully operational. The Production reminder gate passed owner-observed, and `watchflow-prod-reminders` is now ACTIVE at a one-minute cadence, confirmed ticking with state SUCCESS. `watchflow-prod-calendar` and both dev schedules remain paused. Remaining: the two Google Calendar OAuth values before the calendar schedule is activated, and the planned v1.1 UI/UX rebuild.
 This document records repository evidence, not assumptions about an uninspected Supabase project. Verify relevant statements against current code and update only affected sections after each milestone.
 
+## 2026-12-23 — Mobile app: the PWA made to feel like one
+
+The owner asked to "start the mobile app". Investigation first: WatchFlow was
+**already a complete, installable PWA** — `app/manifest.ts` (standalone,
+maskable + Apple icons, theme colours), `public/sw.js` (offline fallback plus
+cache-first assets), `public/offline.html`, `appleWebApp` metadata, and web
+push already delivering reminders. Nothing about the interface acknowledged
+it. Approach chosen with the owner: polish the PWA, not Capacitor and not a
+React Native rewrite. The deciding constraint is that **building for the iOS
+App Store requires a Mac** and this is a Windows machine; a PWA installs on
+both platforms from the browser with no store fee.
+
+**Safe areas.** The app declares `black-translucent`, so once installed the
+page runs the full device height and the status bar, notch and home indicator
+sit on top of it. `viewportFit: "cover"` in `app/layout.tsx` opts into that
+deliberately, and new `@layer utilities` classes in `app/globals.css`
+(`.pt-safe`, `.pb-safe`, `.px-safe`, `.pb-tabbar`) pad the chrome back out.
+All use an `env(..., 0px)` fallback, so they are inert in a normal tab.
+
+**Bottom tab bar** (`components/mobile-app-navigation.tsx`): Dashboard,
+Library, Watch Next, Schedule, More. The hamburger moved out of the header
+into the More slot, so there is one way into the drawer rather than two.
+Tab labels and icons are looked up in `navigation` rather than retyped, and
+an unknown href throws at module load, so the bar cannot silently drift from
+the nav. Notifications sit behind More, so the unread badge surfaces on it.
+
+A trap worth keeping: the bar is `fixed`, so content needs to clear it.
+Reaching for `pb-tabbar` on `<main>` would have put a custom utility in a
+specificity race with the page's own `py-6` / `lg:pb-10`, where source order
+in the generated CSS decides and class order does not. A `h-16 pb-safe
+lg:hidden` spacer element after `<main>` in `components/app-shell.tsx` sides
+steps the race entirely.
+
+**Install prompt** (`components/pwa/install-prompt.tsx`): Android gets the
+real `beforeinstallprompt` button; iOS never fires that event and offers no
+programmatic install, so it gets the actual Share → Add to Home Screen steps
+rather than a button that could not work. Dismissal persists in
+`localStorage` and the prompt never appears once `display-mode: standalone`.
+
+Browser state is read through `useSyncExternalStore` with a server snapshot,
+**not** set from an effect body — ESLint's React compiler rule correctly
+rejected the first version as a cascading render.
+
+**Verified live at 375px:** tab bar fixed at the bottom (65px), content
+clears it, Library correctly `aria-current`, no horizontal overflow, the
+hamburger gone from the header, More opens the drawer as a true modal with
+the scroll lock holding. At 1440px the bar is absent and the sidebar is
+unchanged.
+
+**Not verified, and why:** the browser pane never fires
+`beforeinstallprompt`, so the Android banner was confirmed by dispatching a
+synthetic event (it renders the card, Install button and dismiss control, and
+correctly renders nothing beforehand) rather than by a real install. The iOS
+Share-sheet branch has not been seen on a real iPhone — there is no iOS
+device in this environment. Both need a check on real hardware.
+
 ## 2026-12-23 — Auth pages brought into the app's material
 
 All eight auth routes share `components/auth/auth-shell.tsx` and the `Card`
