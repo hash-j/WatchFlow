@@ -8,6 +8,71 @@ Current branch: `design/v1.1-glass` (cut from `production`). Not merged. Carries
 Current status: WatchFlow v1 is LIVE and fully operational. The Production reminder gate passed owner-observed, and `watchflow-prod-reminders` is now ACTIVE at a one-minute cadence, confirmed ticking with state SUCCESS. `watchflow-prod-calendar` and both dev schedules remain paused. Remaining: the two Google Calendar OAuth values before the calendar schedule is activated, and the planned v1.1 UI/UX rebuild.
 This document records repository evidence, not assumptions about an uninspected Supabase project. Verify relevant statements against current code and update only affected sections after each milestone.
 
+## 2026-12-23 — First-run walkthrough and the reminders offer
+
+The owner installed the PWA, liked it, and asked for two things: the
+notification permission to be requested automatically on first open, and an
+in-app walkthrough for both web and mobile.
+
+**Why the permission is still not requested on load.** The repository
+already encodes this rule: `lib/push/contracts.test.ts` has a test named
+"requests permission only from an explicit user action". Three reasons it
+must stay that way, and they all serve the owner's actual goal:
+
+1. A denial is permanent. Once `Notification.permission` is `denied` the app
+   can never ask again; the user has to fix it in browser settings, which is
+   precisely the digging the owner wanted to spare them. An unexplained
+   prompt on first load gets denied often.
+2. **iOS only honours `requestPermission()` from a user gesture.** An
+   automatic call on load does nothing at all on an iPhone, which is the
+   device the owner is using.
+3. Chrome suppresses the prompt for origins with low acceptance rates.
+
+What was automated instead is **discovery**, which was the real problem: the
+offer now finds the user rather than sitting in a settings menu. The tour
+opens by itself on a first visit and its last step turns reminders on in one
+tap.
+
+**`components/onboarding/welcome-tour.tsx`.** Five steps — welcome, library,
+Watch Next, scheduling, reminders — in one `ResponsiveDialog`. Deliberately
+**not** an element-anchored spotlight tour: the desktop has a sidebar and the
+phone has a bottom tab bar, so anchored coach marks would need two separate
+scripts and would break whenever either layout moved. A step dialog reads the
+same on both.
+
+Opened once per device via `localStorage` (`watchflow:tour-seen-v1`; bump the
+suffix to re-show after a material change). Replayable from Settings through
+a `watchflow:start-tour` window event, the same pattern `AppNavigation`
+already uses for the unread count, which avoids threading state through the
+tree.
+
+**Known duplication, deliberate:** the subscribe flow is written out again in
+the tour rather than shared with `components/settings/push-notification-settings.tsx`,
+because the push contract test requires `Notification.requestPermission()`,
+`registration.pushManager.subscribe`, `userVisibleOnly: true` and
+`applicationServerKey:` to remain inline in that settings file. Extracting a
+shared helper would break that guard. If the guard is ever revised, extract
+then.
+
+**Verified live at 375px:** the tour opens unprompted on a first visit,
+steps 1 and 5 render inside the viewport as a true modal, finishing closes it
+and writes the seen flag, a reload does not reopen it, and the Settings
+button reopens it at step 1. The "Turn on reminders" button was deliberately
+**not** tapped during verification: the browser pane is signed in to the
+owner's real production account and tapping it would have registered a push
+subscription for this pane against that account.
+
+**Play Store advice given (not acted on).** Recommended waiting. A Google
+Play **personal** developer account created after 13 November 2023 must run a
+closed test with **12 testers for 14 consecutive days** before it can apply
+for production access, on top of the $25 fee, a privacy policy URL, a Data
+Safety declaration and a content rating. With no user base yet that is weeks
+of blocking work for no reach. The sequence suggested was: custom domain
+first, then real users, then a Trusted Web Activity wrapper — for which this
+PWA (manifest, icons, offline, service worker) is already the prerequisite,
+so none of the work done is wasted. Play Console is authoritative for any
+specific account.
+
 ## 2026-12-23 — Mobile app: the PWA made to feel like one
 
 The owner asked to "start the mobile app". Investigation first: WatchFlow was
