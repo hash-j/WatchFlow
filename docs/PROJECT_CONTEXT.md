@@ -8,6 +8,92 @@ Current branch: `design/v1.1-glass` (cut from `production`). Not merged. Carries
 Current status: WatchFlow v1 is LIVE and fully operational. The Production reminder gate passed owner-observed, and `watchflow-prod-reminders` is now ACTIVE at a one-minute cadence, confirmed ticking with state SUCCESS. `watchflow-prod-calendar` and both dev schedules remain paused. Remaining: the two Google Calendar OAuth values before the calendar schedule is activated, and the planned v1.1 UI/UX rebuild.
 This document records repository evidence, not assumptions about an uninspected Supabase project. Verify relevant statements against current code and update only affected sections after each milestone.
 
+## 2026-12-24 — Five faults from phone testing, and why each was invisible
+
+The owner tested the installed app on his phone and reported a list. Every
+item turned out to be a real defect, and three of them had been silently
+breaking the product's core promise.
+
+**Mutations needed a page reload.** Scheduling a film did not show on
+Schedule; changing a Watch Next priority did not show either.
+`revalidateLibraryDerivedViews`, `revalidateListViews` and both preference
+helpers deferred their `revalidatePath` calls through Next `after()`, which
+runs *after the Server Action response has been sent*. The client therefore
+rendered pre-mutation state and only caught up on the next navigation. The
+deferral was deliberate — an earlier entry records it as "so the Server
+Action result is sent before the broader cache work" — and the same entry
+records that queue reorder was pointedly written the other way, "allowing the
+same action response to carry the new visible order". Queue reorder was
+right; the rest now match it. Invalidating ten paths is an in-memory cache
+operation, nowhere near worth showing stale data for.
+`revalidateNotificationViews` stays deferred: two separate tests pin that,
+and it only drives the unread badge. A new test pins the synchronous set.
+
+**The Android status bar showed a square, not the mark.** `showNotification`
+passed the full-colour `watchflow-192.png` as `badge`. Android renders the
+badge from its **alpha channel alone**, so any colour icon flattens to a
+featureless blob. Added `public/icons/watchflow-badge-96.png`, a white
+clapperboard silhouette on transparent, generated with `sharp` from an inline
+SVG mask (the stripes and play head are holes, not dark fills). `icon` keeps
+the colour version — that one is drawn normally.
+
+**Tapping a reminder did nothing.** `notificationclick` awaited
+`WindowClient.navigate()` with no `catch`. That call rejects whenever the
+window is not controlled by the worker — the normal state for a tab opened
+before the worker took over — and the rejection ended the whole handler, so
+the tap had no visible effect at all. It now focuses the window first, then
+tries to navigate, then falls back to `openWindow`.
+
+**Reminders were off for every account.** `user_preferences` rows are created
+by a trigger on `auth.users` supplying only `user_id`, so every account
+inherited `schedule_reminders_enabled false` and a 60-minute offset, and
+nothing in the product ever asks the user to change them. The feature was
+dormant unless someone went looking in Settings.
+`supabase/migrations/202612240001_reminders_on_by_default.sql` moves the
+column defaults to on / 15 minutes / weekly summary on, and brings along
+existing rows **only where all three still hold the original defaults** —
+that combination reads as "never configured" and cannot be told apart from a
+deliberate choice of exactly those values, which is the accepted trade.
+`push_notifications_enabled` is deliberately untouched: it records a real
+browser subscription, and asserting one that does not exist would be false.
+**At time of writing this migration is NOT yet applied to production** —
+the apply was blocked pending the owner's approval. Production still shows
+`schedule_reminders_enabled` default `false`, `reminder_offset_minutes` 60,
+and one row still at the old defaults. Verify both before relying on it.
+
+**Timezone silently defaulted to UTC.** `mapProfileSettings` falls back to
+`"UTC"` when a profile carries no zone, and nothing prompts the user to set
+one, so a user in Karachi was reminded five hours out — correct for the
+stored zone, useless for the person. `app/(app)/actions/timezone.ts` plus
+`components/settings/timezone-sync.tsx` adopt the device zone once per
+session, **only when no zone was ever chosen** (empty or `"UTC"`), so a
+deliberate choice is never overwritten. The write goes through the
+authenticated client scoped to the user's own row, so RLS still applies.
+
+**Also in this pass.** The mobile top bar is gone: it carried a title the
+page's own `h1` already states and a theme toggle the drawer also holds, and
+cost a permanent strip of phone height. A `pt-safe` spacer took over the
+status-bar inset it used to provide — a spacer rather than a padding utility
+on `main`, because a custom utility would race `py-6` within the same layer,
+the collision already recorded for the tab bar. The preference defaults were
+spelled inline in two different idioms (`=== true` and `!== false`) and so
+could drift from `DEFAULT_USER_PREFERENCES` without any test failing; they
+now go through one `booleanValue(value, fallback)` helper, which is what made
+`mapUserPreferences(null)` genuinely equal the documented defaults.
+
+**`/install`** (`app/(public)/install/page.tsx` +
+`components/pwa/install-guide.tsx`) is the link to send people. A link
+cannot start a download the way a store can, so the page reads the platform
+and gives the one instruction that applies: the real `beforeinstallprompt`
+on Chromium, the Safari-only Share flow on iOS, menu wording otherwise.
+Verified live at 375px, no overflow.
+
+Checks: `tsc --noEmit` clean, `eslint .` clean, 1261/1261 tests. Routes after
+deploy: `/` 200, `/install` 200, `/auth/sign-up` 200, `/auth/login` 200.
+**Not verified:** the signed-in mobile shell (header removal, tab bar,
+timezone adoption) could not be checked in the browser pane — its production
+session has expired and it now redirects to `/auth/login`.
+
 ## 2026-12-24 — Reminders were silently dying every day; cron moved to 5 minutes
 
 With a fresh QStash token the suspicion from the previous entry was confirmed
