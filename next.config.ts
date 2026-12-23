@@ -30,8 +30,11 @@ const contentSecurityPolicy = [
 
 const nextConfig: NextConfig = {
   cacheComponents: true,
-  // Preserve existing navigation semantics during the security update.
-  partialPrefetching: false,
+  // Prefetch each route's static shell only, so a click paints the page
+  // immediately and the user-specific data streams in behind it. The legacy
+  // `false` path put dynamic data in the prefetch, which under
+  // `cacheComponents` made every prefetch a full server render.
+  partialPrefetching: true,
   experimental: {
     serverActions: {
       // A validated 2 MiB CSV can expand when its parsed rows are serialized

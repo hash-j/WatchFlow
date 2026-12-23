@@ -11,16 +11,24 @@ const source = (path: string) =>
 const count = (text: string, needle: string) => text.split(needle).length - 1;
 
 describe("v1 UI sweep: no duplicated layout content", () => {
-  it("renders the public information footer once, from the root layout only", () => {
+  it("renders the public information footer once, and only on public surfaces", () => {
+    // The footer used to live in the root layout, which put a marketing
+    // footer underneath every signed-in screen as well. It now renders from
+    // the public surfaces only: the public section layout and the landing
+    // page. Each renders it exactly once, and the authenticated layouts
+    // never render it at all.
     const rootLayout = source("app/layout.tsx");
     const appLayout = source("app/(app)/layout.tsx");
     const settingsLayout = source("app/(app)/settings/layout.tsx");
     const publicLayout = source("app/(public)/layout.tsx");
+    const landingPage = source("app/page.tsx");
 
-    expect(count(rootLayout, "<PublicFooter />")).toBe(1);
-    for (const layout of [appLayout, settingsLayout, publicLayout]) {
-      expect(layout).not.toContain("PublicFooter");
-      expect(layout).not.toContain("PublicInformationLinks");
+    expect(count(publicLayout, "<PublicFooter />")).toBe(1);
+    expect(count(landingPage, "<PublicFooter />")).toBe(1);
+
+    for (const surface of [rootLayout, appLayout, settingsLayout]) {
+      expect(surface).not.toContain("PublicFooter");
+      expect(surface).not.toContain("PublicInformationLinks");
     }
   });
 

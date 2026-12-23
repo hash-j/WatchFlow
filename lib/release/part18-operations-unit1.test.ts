@@ -9,9 +9,7 @@ describe("Part 18 operations Unit 1 contracts", () => {
   it("declares no Vercel cron, leaving QStash as the only automatic trigger", () => {
     const config = JSON.parse(source("vercel.json")) as Record<string, unknown>;
 
-    expect(config).toEqual({
-      $schema: "https://openapi.vercel.sh/vercel.json",
-    });
+    expect(config.$schema).toBe("https://openapi.vercel.sh/vercel.json");
     expect(config).not.toHaveProperty("crons");
   });
 

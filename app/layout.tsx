@@ -3,7 +3,6 @@ import localFont from "next/font/local";
 import { ThemeProvider } from "next-themes";
 
 import { ServiceWorkerRegistration } from "@/components/pwa/service-worker-registration";
-import { PublicFooter } from "@/components/public-information";
 
 import "./globals.css";
 
@@ -70,7 +69,6 @@ export default function RootLayout({
           disableTransitionOnChange
         >
           {children}
-          <PublicFooter />
         </ThemeProvider>
         <ServiceWorkerRegistration />
       </body>

@@ -6,6 +6,7 @@ import { AuthButton } from "@/components/auth-button";
 import { AccountDeletedNotice } from "@/components/account-deleted-notice";
 import { ThemeSwitcher } from "@/components/theme-switcher";
 import { Button } from "@/components/ui/button";
+import { PublicFooter } from "@/components/public-information";
 
 const features = [
   {
@@ -29,7 +30,8 @@ export default function Home() {
   const [first, second, third] = features;
 
   return (
-    <main className="min-h-svh bg-background">
+    <div className="flex min-h-svh flex-col bg-background">
+    <main className="flex-1">
       <nav className="depth-chrome border-b">
         <div className="mx-auto flex min-h-16 max-w-6xl flex-wrap items-center justify-between gap-2 px-4 py-2 sm:px-6">
           <Link href="/" className="font-semibold tracking-tight">
@@ -104,5 +106,7 @@ export default function Home() {
         </div>
       </section>
     </main>
+      <PublicFooter />
+    </div>
   );
 }

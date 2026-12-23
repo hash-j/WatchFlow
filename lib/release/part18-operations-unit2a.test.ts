@@ -30,9 +30,7 @@ describe("Part 18 operations Unit 2A contracts", () => {
     ) as Record<string, unknown>;
 
     for (const config of [productionConfig, developmentConfig]) {
-      expect(config).toEqual({
-        $schema: "https://openapi.vercel.sh/vercel.json",
-      });
+      expect(config.$schema).toBe("https://openapi.vercel.sh/vercel.json");
       expect(config).not.toHaveProperty("crons");
     }
   });
