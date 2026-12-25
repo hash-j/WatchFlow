@@ -1,9 +1,11 @@
 "use client";
 
 import { useEffect, useState, useSyncExternalStore } from "react";
+import Link from "next/link";
 import { Download, Share, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { resolveInstallPlatform } from "@/lib/pwa/platform";
 
 // `beforeinstallprompt` is not in the DOM lib, so the shape we rely on is
 // declared here rather than cast away.
@@ -23,7 +25,12 @@ const subscribe = () => () => {};
  * in an effect body to read a browser API causes a cascading render; the
  * server snapshot keeps the first paint identical on both sides.
  */
-function readInstallState(): "standalone" | "dismissed" | "ios" | "eligible" {
+function readInstallState():
+  | "standalone"
+  | "dismissed"
+  | "ios"
+  | "needs-real-browser"
+  | "eligible" {
   const standalone =
     window.matchMedia("(display-mode: standalone)").matches ||
     // iOS Safari predates the standard and still reports it only here.
@@ -37,11 +44,22 @@ function readInstallState(): "standalone" | "dismissed" | "ios" | "eligible" {
     // Private mode can refuse storage; offering the prompt is still fine.
   }
 
+  const platform = resolveInstallPlatform({
+    userAgent: window.navigator.userAgent,
+    maxTouchPoints: window.navigator.maxTouchPoints,
+    standalone: false,
+  });
+
+  // An in-app browser — the one a link shared in WhatsApp opens — cannot
+  // install anything, so the Share-menu steps are instructions the reader
+  // cannot follow. Send them to the page that explains how to get out of it.
+  if (platform === "ios-needs-safari" || platform === "android-in-app") {
+    return "needs-real-browser";
+  }
+
   // iOS Safari never fires `beforeinstallprompt` and offers no programmatic
   // install, so the only honest thing to show there is the real steps.
-  return /iphone|ipad|ipod/i.test(window.navigator.userAgent)
-    ? "ios"
-    : "eligible";
+  return platform === "ios-safari" ? "ios" : "eligible";
 }
 
 export function InstallPrompt() {
@@ -90,7 +108,8 @@ export function InstallPrompt() {
 
   if (dismissed) return null;
   const showIosHint = installState === "ios";
-  if (!showIosHint && !deferred) return null;
+  const showBrowserHint = installState === "needs-real-browser";
+  if (!showIosHint && !showBrowserHint && !deferred) return null;
 
   return (
     <div className="px-4 pt-4 sm:px-6 lg:hidden">
@@ -100,7 +119,18 @@ export function InstallPrompt() {
         </span>
         <div className="min-w-0 flex-1">
           <p className="text-sm font-semibold">Install WatchFlow</p>
-          {showIosHint ? (
+          {showBrowserHint ? (
+            <p className="mt-1 text-sm leading-6 text-muted-foreground">
+              This browser cannot install apps.{" "}
+              <Link
+                href="/install"
+                className="font-medium text-foreground underline underline-offset-4"
+              >
+                See how to install
+              </Link>
+              .
+            </p>
+          ) : showIosHint ? (
             <p className="mt-1 text-sm leading-6 text-muted-foreground">
               Tap{" "}
               <Share

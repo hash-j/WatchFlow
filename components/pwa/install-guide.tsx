@@ -1,9 +1,17 @@
 "use client";
 
-import { Check, Download, Share, SquarePlus } from "lucide-react";
+import {
+  Check,
+  Copy,
+  Download,
+  ExternalLink,
+  Share,
+  SquarePlus,
+} from "lucide-react";
 import { useEffect, useState, useSyncExternalStore } from "react";
 
 import { Button } from "@/components/ui/button";
+import { resolveInstallPlatform } from "@/lib/pwa/platform";
 
 type InstallPromptEvent = Event & {
   prompt: () => Promise<void>;
@@ -12,34 +20,47 @@ type InstallPromptEvent = Event & {
 
 const subscribe = () => () => {};
 
-/**
- * A page cannot start a download the way an app store can: installing a web
- * app is always either the browser's own prompt or a menu item the person
- * taps themselves. So this reads the platform and gives the one instruction
- * that actually applies, rather than listing every possibility and leaving
- * the reader to work out which is theirs.
- */
-function readPlatform(): "standalone" | "ios" | "prompt-capable" {
-  if (
-    window.matchMedia("(display-mode: standalone)").matches ||
-    (window.navigator as { standalone?: boolean }).standalone === true
-  ) {
-    return "standalone";
-  }
+function CopyLinkButton() {
+  const [copied, setCopied] = useState(false);
 
-  const ua = window.navigator.userAgent;
-  // iPadOS reports a desktop UA, so touch points disambiguate it.
-  const isIos =
-    /iPhone|iPad|iPod/.test(ua) ||
-    (/Macintosh/.test(ua) && window.navigator.maxTouchPoints > 1);
-
-  return isIos ? "ios" : "prompt-capable";
+  return (
+    <Button
+      type="button"
+      variant="outline"
+      className="mt-4"
+      onClick={async () => {
+        try {
+          await navigator.clipboard.writeText(window.location.href);
+          setCopied(true);
+          setTimeout(() => setCopied(false), 2500);
+        } catch {
+          // Clipboard access can be refused; the address bar still has it.
+        }
+      }}
+    >
+      {copied ? (
+        <Check className="size-4" aria-hidden="true" />
+      ) : (
+        <Copy className="size-4" aria-hidden="true" />
+      )}
+      {copied ? "Link copied" : "Copy this link"}
+    </Button>
+  );
 }
 
 export function InstallGuide() {
+  // The decision itself lives in `lib/pwa/platform.ts`, where it is checked
+  // against real user-agent strings.
   const platform = useSyncExternalStore(
     subscribe,
-    readPlatform,
+    () =>
+      resolveInstallPlatform({
+        userAgent: window.navigator.userAgent,
+        maxTouchPoints: window.navigator.maxTouchPoints,
+        standalone:
+          window.matchMedia("(display-mode: standalone)").matches ||
+          (window.navigator as { standalone?: boolean }).standalone === true,
+      }),
     () => "prompt-capable" as const,
   );
   const [deferred, setDeferred] = useState<InstallPromptEvent | null>(null);
@@ -76,7 +97,41 @@ export function InstallGuide() {
     );
   }
 
-  if (platform === "ios") {
+  if (platform === "ios-needs-safari") {
+    return (
+      <div className="depth-raised rounded-xl p-5">
+        <h2 className="text-base font-semibold">Open this page in Safari</h2>
+        <p className="mt-2 text-sm text-muted-foreground">
+          You are viewing this inside another app&apos;s browser, which cannot
+          add apps to the home screen. On iPhone only Safari can.
+        </p>
+        <ol className="mt-4 space-y-2 text-sm text-muted-foreground">
+          <li className="flex items-start gap-2">
+            <ExternalLink className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+            <span>
+              Tap the <strong className="text-foreground">•••</strong> or share
+              icon in this browser, then choose{" "}
+              <strong className="text-foreground">Open in Safari</strong>.
+            </span>
+          </li>
+          <li className="flex items-start gap-2">
+            <Share className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+            <span>
+              In Safari, tap Share, then{" "}
+              <strong className="text-foreground">Add to Home Screen</strong>.
+            </span>
+          </li>
+        </ol>
+        <p className="mt-4 text-xs text-muted-foreground">
+          No &ldquo;Open in Safari&rdquo; option? Copy the link and paste it
+          into Safari yourself.
+        </p>
+        <CopyLinkButton />
+      </div>
+    );
+  }
+
+  if (platform === "ios-safari") {
     return (
       <div className="depth-raised rounded-xl p-5">
         <h2 className="text-base font-semibold">Install on iPhone or iPad</h2>
@@ -87,13 +142,36 @@ export function InstallGuide() {
           </li>
           <li className="flex items-start gap-2">
             <SquarePlus className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-            <span>Choose &ldquo;Add to Home Screen&rdquo;, then tap Add.</span>
+            <span>
+              Scroll down, choose{" "}
+              <strong className="text-foreground">Add to Home Screen</strong>,
+              then tap Add.
+            </span>
           </li>
         </ol>
         <p className="mt-3 text-xs text-muted-foreground">
-          Safari is required — on iPhone, other browsers cannot add apps to the
-          home screen.
+          Reminders only work once WatchFlow is on your home screen — iPhone
+          does not allow notifications from a browser tab.
         </p>
+      </div>
+    );
+  }
+
+  if (platform === "android-in-app") {
+    return (
+      <div className="depth-raised rounded-xl p-5">
+        <h2 className="text-base font-semibold">Open this page in Chrome</h2>
+        <p className="mt-2 text-sm text-muted-foreground">
+          You are viewing this inside another app&apos;s browser, which cannot
+          install apps.
+        </p>
+        <p className="mt-3 text-sm text-muted-foreground">
+          Tap the <strong className="text-foreground">•••</strong> menu in this
+          browser and choose{" "}
+          <strong className="text-foreground">Open in Chrome</strong> (or
+          &ldquo;Open in browser&rdquo;), then install from there.
+        </p>
+        <CopyLinkButton />
       </div>
     );
   }

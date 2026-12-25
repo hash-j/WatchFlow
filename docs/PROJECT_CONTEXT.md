@@ -8,6 +8,46 @@ Current branch: `design/v1.1-glass` (cut from `production`). Not merged. Carries
 Current status: WatchFlow v1 is LIVE and fully operational. The Production reminder gate passed owner-observed, and `watchflow-prod-reminders` is now ACTIVE at a one-minute cadence, confirmed ticking with state SUCCESS. `watchflow-prod-calendar` and both dev schedules remain paused. Remaining: the two Google Calendar OAuth values before the calendar schedule is activated, and the planned v1.1 UI/UX rebuild.
 This document records repository evidence, not assumptions about an uninspected Supabase project. Verify relevant statements against current code and update only affected sections after each milestone.
 
+## 2026-12-26 — iPhone users could not install, and the page told them the wrong thing
+
+The owner shared the `/install` link in a WhatsApp group. Two iPhone users
+reported they could not install the app.
+
+**Cause: the in-app browser, not iOS.** A link tapped in WhatsApp opens in
+that app's own WKWebView, which offers no way to add anything to the home
+screen. `/install` detected only "is this iOS" and showed "tap the Share
+button in Safari" — an instruction those visitors could not act on, because
+they were never in Safari. From their side the app simply looked broken on
+iPhone. The same hole existed on Android, where an in-app WebView never
+fires `beforeinstallprompt`, so the page fell through to generic
+"open your browser's menu" wording that also does not work there.
+
+**Fix.** Detection moved into `lib/pwa/platform.ts` as a pure
+`resolveInstallPlatform(signals)` returning `standalone`, `ios-safari`,
+`ios-needs-safari`, `android-in-app` or `prompt-capable`. Genuine iOS Safari
+is identified by carrying **both** a `Version/` and a `Safari/` token and no
+third-party token; an in-app WKWebView carries neither, and CriOS / FxiOS /
+EdgiOS / OPiOS announce themselves. Android WebViews are caught by the
+`; wv)` marker plus the FBAN / FBAV / Instagram / Line tokens.
+
+Visitors who cannot install are now told the only thing that helps — leave
+this browser — with a Copy-link button for the cases where the in-app
+browser offers no "Open in Safari" item. The in-app banner
+(`components/pwa/install-prompt.tsx`) shares the same resolver and links to
+`/install` rather than repeating Share-menu steps the reader cannot follow.
+
+`lib/pwa/platform.test.ts` pins the behaviour against **real user-agent
+strings**, including the WhatsApp WKWebView string that caused the report,
+and the iPadOS case where a desktop user agent is only told apart from a
+Mac by `maxTouchPoints`. This logic is exactly the kind that fails silently
+and is only discovered when someone says "it doesn't work on my phone".
+
+Also recorded for users: iPhone allows notifications only once a web app is
+on the home screen, so reminders do not work from a Safari tab. The
+`ios-safari` panel now says so.
+
+Checks: `tsc --noEmit` clean, `eslint .` clean, 151 files / 1,269 tests.
+
 ## 2026-12-24 — Sweep for more faults of the same kind
 
 Asked to look for more of what phone testing turned up: state that changes
